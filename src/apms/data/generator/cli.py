@@ -18,6 +18,7 @@ from apms.data.generator.config import (
 from apms.data.generator.instruments import build_and_write_instruments
 from apms.data.generator.market import build_and_write_market
 from apms.data.generator.portfolios import build_and_write_initial_portfolios
+from apms.data.validation.runner import validate_dataset_directory
 from apms.governance.schemas import canonical_json_dumps
 
 
@@ -77,9 +78,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--stage",
-        choices=("plan", "instruments", "clients", "market"),
+        choices=("plan", "instruments", "clients", "market", "validate"),
         default="plan",
-        help="Execution stage: validate plan (D1.1), instruments (D1.2), clients (D1.3), or market series (D1.4).",
+        help="Execution stage: plan (D1.1), instruments (D1.2), clients (D1.3), market (D1.4), or validate (D1.5).",
     )
     return parser
 
@@ -100,6 +101,20 @@ def main(argv: list[str] | None = None) -> int:
         }
         print(json.dumps(out, indent=2, sort_keys=True))
         return 0
+    if args.stage == "validate":
+        results, manifest = validate_dataset_directory(
+            dataset_dir=args.output_dir,
+            config_path=args.config,
+            write_manifest=True,
+        )
+        out = {
+            "stage": "validate",
+            "checks_passed": len(results),
+            "dataset_content_sha256": manifest.dataset_content_sha256,
+            "validation_summary": manifest.validation_summary,
+        }
+        print(json.dumps(out, indent=2, sort_keys=True))
+        return 0
     if args.stage == "market":
         inst_path = args.output_dir / "instruments" / "instruments_v1.json"
         macro_path = args.output_dir / "market" / "macro_snapshots_v1.parquet"
@@ -118,6 +133,20 @@ def main(argv: list[str] | None = None) -> int:
             "quote_rows": len(quote_rows),
             "events": len(events),
             **hashes,
+        }
+        print(json.dumps(out, indent=2, sort_keys=True))
+        return 0
+    if args.stage == "validate":
+        results, manifest = validate_dataset_directory(
+            dataset_dir=args.output_dir,
+            config_path=args.config,
+            write_manifest=True,
+        )
+        out = {
+            "stage": "validate",
+            "checks_passed": len(results),
+            "dataset_content_sha256": manifest.dataset_content_sha256,
+            "validation_summary": manifest.validation_summary,
         }
         print(json.dumps(out, indent=2, sort_keys=True))
         return 0
@@ -137,6 +166,20 @@ def main(argv: list[str] | None = None) -> int:
         }
         print(json.dumps(out, indent=2, sort_keys=True))
         return 0
+    if args.stage == "validate":
+        results, manifest = validate_dataset_directory(
+            dataset_dir=args.output_dir,
+            config_path=args.config,
+            write_manifest=True,
+        )
+        out = {
+            "stage": "validate",
+            "checks_passed": len(results),
+            "dataset_content_sha256": manifest.dataset_content_sha256,
+            "validation_summary": manifest.validation_summary,
+        }
+        print(json.dumps(out, indent=2, sort_keys=True))
+        return 0
     if args.stage == "market":
         inst_path = args.output_dir / "instruments" / "instruments_v1.json"
         macro_path = args.output_dir / "market" / "macro_snapshots_v1.parquet"
@@ -155,6 +198,20 @@ def main(argv: list[str] | None = None) -> int:
             "quote_rows": len(quote_rows),
             "events": len(events),
             **hashes,
+        }
+        print(json.dumps(out, indent=2, sort_keys=True))
+        return 0
+    if args.stage == "validate":
+        results, manifest = validate_dataset_directory(
+            dataset_dir=args.output_dir,
+            config_path=args.config,
+            write_manifest=True,
+        )
+        out = {
+            "stage": "validate",
+            "checks_passed": len(results),
+            "dataset_content_sha256": manifest.dataset_content_sha256,
+            "validation_summary": manifest.validation_summary,
         }
         print(json.dumps(out, indent=2, sort_keys=True))
         return 0
