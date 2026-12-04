@@ -29,8 +29,11 @@ from apms.db.models import (
     ProposalRow,
 )
 from apms.deliberation.evidence import EvidenceRegistry
+from apms.deliberation.resolution import INSUFFICIENT_EVIDENCE_REASON
 from apms.deliberation.schemas import (
     AdjudicationResult,
+    Challenge,
+    ChallengeResponse,
     InvestmentProposal,
     MarketAssessment,
     StructuredClaim,
@@ -74,6 +77,10 @@ class PCAPRunContext:
     market_risk: TickMarketRiskSnapshot | None = None
     db_session: Session | None = None
     market_assessment: MarketAssessment | None = None
+    forced_proposal: InvestmentProposal | None = None
+    lookback_history: Mapping[str, Any] | None = None
+    inject_false_challenge: bool = False
+    pm_refuses_revision: bool = False
 
 
 @dataclass
@@ -187,16 +194,20 @@ class PCAPWorkflowRunner:
         def node_propose(state: DeliberationState) -> dict[str, Any]:
             inv = self._ctx()
             rc = inv.run_context
-            v1 = self._pm.propose(
-                mandate_context=inv.mandate_ctx,
-                portfolio=rc.portfolio,
-                snapshot=rc.snapshot,
-                instruments=rc.instruments,
-                quotes=rc.quotes,
-                market_assessment=inv.market_assessment,
-                trigger_codes=state["trigger_codes"],
-                market_risk=rc.market_risk,
-                drawdown_defense_active=state["drawdown_defense_active"],
+            v1 = (
+                rc.forced_proposal
+                if rc.forced_proposal is not None
+                else self._pm.propose(
+                    mandate_context=inv.mandate_ctx,
+                    portfolio=rc.portfolio,
+                    snapshot=rc.snapshot,
+                    instruments=rc.instruments,
+                    quotes=rc.quotes,
+                    market_assessment=inv.market_assessment,
+                    trigger_codes=state["trigger_codes"],
+                    market_risk=rc.market_risk,
+                    drawdown_defense_active=state["drawdown_defense_active"],
+                )
             )
             if v1.instrument_id and v1.instrument_id in rc.quotes:
                 q = rc.quotes[v1.instrument_id]
@@ -247,15 +258,43 @@ class PCAPWorkflowRunner:
             rc = inv.run_context
             current = state["proposal"]
             assert current is not None
-            new_challenges, cf_ch = self._challenger.review(
-                proposal=current,
-                mandate_context=inv.mandate_ctx,
-                portfolio=rc.portfolio,
-                snapshot=rc.snapshot,
-                instruments=rc.instruments,
-                quotes=rc.quotes,
-                market_assessment=inv.market_assessment,
-            )
+            if rc.lookback_history is not None:
+                new_challenges, cf_ch = self._challenger.review(
+                    proposal=current,
+                    mandate_context=inv.mandate_ctx,
+                    portfolio=rc.portfolio,
+                    snapshot=rc.snapshot,
+                    instruments=rc.instruments,
+                    quotes=rc.quotes,
+                    market_assessment=inv.market_assessment,
+                    lookback_history=rc.lookback_history,
+                )
+            else:
+                new_challenges, cf_ch = self._challenger.review(
+                    proposal=current,
+                    mandate_context=inv.mandate_ctx,
+                    portfolio=rc.portfolio,
+                    snapshot=rc.snapshot,
+                    instruments=rc.instruments,
+                    quotes=rc.quotes,
+                    market_assessment=inv.market_assessment,
+                )
+            if rc.inject_false_challenge and state["cycle_count"] == 0 and current.instrument_id is not None:
+                new_challenges = [
+                    *new_challenges,
+                    Challenge(
+                        challenge_id=uuid4(),
+                        proposal_id=current.proposal_id,
+                        category="MARKET",
+                        severity="LOW",
+                        claim="Spurious unverified spread-widening noise without empirical series support.",
+                        explanation="Injected noisy challenge contradicted by flat empirical OAS history.",
+                        independently_computed_metrics={"oas_5d_delta_bps": -2.0},
+                        evidence_ids=[rc.snapshot.snapshot_id],
+                        affected_constraints=[],
+                        recommended_action="RETAIN",
+                    ),
+                ]
             cf_list = list(state["counterfactual_results"])
             if cf_ch is not None and current.version not in inv.cf_by_version:
                 inv.cf_by_version[current.version] = cf_ch
@@ -284,15 +323,28 @@ class PCAPWorkflowRunner:
             rc = inv.run_context
             current = state["proposal"]
             assert current is not None
-            responses, revised = self._pm.respond(
-                proposal=current,
-                challenges=state["challenges"],
-                mandate_context=inv.mandate_ctx,
-                portfolio=rc.portfolio,
-                snapshot=rc.snapshot,
-                instruments=rc.instruments,
-                quotes=rc.quotes,
-            )
+            if rc.pm_refuses_revision:
+                responses = [
+                    ChallengeResponse(
+                        challenge_id=ch.challenge_id,
+                        response_type="CONTEST",
+                        explanation="PM contested objection without quantitative revision or new evidence.",
+                        evidence_ids=list(current.evidence_ids),
+                        unresolved=True,
+                    )
+                    for ch in state["challenges"]
+                ]
+                revised = None
+            else:
+                responses, revised = self._pm.respond(
+                    proposal=current,
+                    challenges=state["challenges"],
+                    mandate_context=inv.mandate_ctx,
+                    portfolio=rc.portfolio,
+                    snapshot=rc.snapshot,
+                    instruments=rc.instruments,
+                    quotes=rc.quotes,
+                )
             history = list(state["proposal_history"])
             cf_list = list(state["counterfactual_results"])
             active_prop = current
@@ -538,8 +590,19 @@ class PCAPWorkflowRunner:
                 max_staleness_sessions=self._settings.max_execution_staleness_sessions,
             )
             _persist_pcap_trace(inv, state, adj=adj, v1=v1, v2=v2)
+            extra_reasons: list[str] = []
+            comp_status = state["compliance_status"]
+            if adj.outcome == "DEFER":
+                comp_status = "DEFERRED"
+                if INSUFFICIENT_EVIDENCE_REASON in adj.decision_rationale:
+                    extra_reasons.append(INSUFFICIENT_EVIDENCE_REASON)
+            elif adj.outcome == "REJECT":
+                comp_status = "NO_TRADE"
+                extra_reasons.append("PCAP_CRITICAL_UNRESOLVED")
             return {
                 "adjudication": adj,
+                "compliance_status": comp_status,
+                "reason_codes": [*state["reason_codes"], *extra_reasons],
                 "status": f"ADJUDICATED_{adj.outcome}",
             }
 

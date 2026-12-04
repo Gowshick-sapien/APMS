@@ -313,7 +313,9 @@ class PortfolioManagerAgent:
                 raw_alt_qty = (
                     ch.alternative_quantity if ch.alternative_quantity and ch.alternative_quantity > 0 else revised_qty
                 )
-                scaled_alt_qty = raw_alt_qty * qty_reduction_ratio
+                alt_quote = quotes[alt_id]
+                alt_unimpaired = alt_quote.effective_spread_bps <= max(1.0, alt_inst.base_spread_bps * 1.5)
+                scaled_alt_qty = raw_alt_qty if alt_unimpaired else raw_alt_qty * qty_reduction_ratio
                 lot = alt_inst.min_lot_size
                 aligned_qty = max(lot, math.floor(scaled_alt_qty / lot) * lot)
                 alt_cf = (

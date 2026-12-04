@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Any
 from uuid import uuid4
 
 from apms.deliberation.challenge import deduplicate_challenges
@@ -64,6 +65,7 @@ class ChallengerAgent:
         instruments: Mapping[str, Instrument],
         quotes: Mapping[str, InstrumentQuote],
         market_assessment: MarketAssessment | None = None,
+        lookback_history: Mapping[str, Any] | None = None,
     ) -> tuple[list[Challenge], CounterfactualResult | None]:
         """Challenge proposal using raw snapshot/holdings/counterfactual across 6 standardized axes."""
         if proposal.action == "HOLD" or proposal.instrument_id is None:
@@ -170,30 +172,47 @@ class ChallengerAgent:
             )
 
         # 2. ASSUMPTION probe: verify implied assumptions against actual spread/liquidity stress.
+        lb = lookback_history.get(inst.instrument_id, {}) if lookback_history is not None else {}
+        spread_mult = max(
+            float(lb.get("spread_expansion_mult", 1.0)),
+            quote.effective_spread_bps / max(1.0, inst.base_spread_bps),
+        )
+        oas_5d_delta_bps = float(lb.get("oas_5d_delta_bps", 0.0))
+        sector_5d_shock_bps = float(lb.get("sector_5d_shock_bps", 0.0))
+
         if proposal.action == "BUY" and (
-            quote.liquidity_factor < 0.70 or quote.effective_spread_bps > max(1.0, inst.base_spread_bps * 1.8)
+            quote.liquidity_factor < inst.base_liquidity_haircut * 0.95
+            or quote.effective_spread_bps > max(1.0, inst.base_spread_bps * 1.8)
         ):
             reduced_qty = max(
                 inst.min_lot_size, float(int((proposal.quantity * 0.6) // inst.min_lot_size)) * inst.min_lot_size
             )
+            assump_sev: ChallengeSeverity = (
+                "CRITICAL"
+                if spread_mult >= 2.5
+                and (snapshot.regime == "CREDIT_LIQUIDITY_STRESS" or snapshot.market_stress_index >= 0.45)
+                else "HIGH"
+            )
             _add(
                 category="ASSUMPTION",
-                severity="HIGH",
+                severity=assump_sev,
                 claim="Stable-liquidity assumption contradicted by widened bid-ask spread and haircut.",
                 explanation=(
-                    f"{inst.instrument_id} liquidity_factor={quote.liquidity_factor:.3f}, "
-                    f"effective_spread_bps={quote.effective_spread_bps:.1f} vs base={inst.base_spread_bps:.1f}."
+                    f"{inst.instrument_id} liquidity={quote.liquidity_factor:.3f} vs "
+                    f"base={inst.base_liquidity_haircut:.3f}, "
+                    f"spread={quote.effective_spread_bps:.1f} vs base={inst.base_spread_bps:.1f}."
                 ),
                 metrics={
                     "liquidity_factor": quote.liquidity_factor,
                     "effective_spread_bps": quote.effective_spread_bps,
+                    "spread_expansion_mult": round(spread_mult, 3),
                 },
                 constraints=["LIQUIDITY_ASSUMPTION"],
                 action="REDUCE_QUANTITY",
                 alt_qty=reduced_qty,
             )
 
-        # 3. MARKET probe: adverse macro/stress regime or credit-tier migration warning.
+        # 3. MARKET probe: adverse macro/stress regime, sector shock, or illiquid liquidation drag.
         if proposal.action == "BUY" and (
             snapshot.regime == "CREDIT_LIQUIDITY_STRESS" or snapshot.market_stress_index >= 0.45
         ):
@@ -201,19 +220,79 @@ class ChallengerAgent:
                 reduced_qty = max(
                     inst.min_lot_size, float(int((proposal.quantity * 0.5) // inst.min_lot_size)) * inst.min_lot_size
                 )
+                mkt_sev: ChallengeSeverity = (
+                    "CRITICAL" if (spread_mult >= 2.5 or sector_5d_shock_bps <= -100.0) else "HIGH"
+                )
                 _add(
                     category="MARKET",
-                    severity="HIGH",
+                    severity=mkt_sev,
                     claim="Adverse market stress regime elevates spread and drawdown risk on purchase.",
                     explanation=(
                         f"Snapshot {snapshot.snapshot_id} reports regime={snapshot.regime}, "
-                        f"stress_index={snapshot.market_stress_index:.2f}."
+                        f"stress_index={snapshot.market_stress_index:.2f}, spread_mult={spread_mult:.2f}x."
                     ),
-                    metrics={"market_stress_index": snapshot.market_stress_index},
+                    metrics={"market_stress_index": snapshot.market_stress_index, "spread_expansion_mult": spread_mult},
                     constraints=["MARKET_STRESS"],
                     action="REDUCE_QUANTITY",
                     alt_qty=reduced_qty,
                 )
+        elif proposal.action == "BUY" and (
+            quote.effective_spread_bps > max(1.0, inst.base_spread_bps * 1.8) or oas_5d_delta_bps >= 40.0
+        ):
+            reduced_qty = max(
+                inst.min_lot_size, float(int((proposal.quantity * 0.6) // inst.min_lot_size)) * inst.min_lot_size
+            )
+            _add(
+                category="MARKET",
+                severity="HIGH",
+                claim="Widening credit OAS and elevated bid-ask spread penalize execution quality.",
+                explanation=(
+                    f"{inst.instrument_id} spread={quote.effective_spread_bps:.1f}bps "
+                    f"(base={inst.base_spread_bps:.1f}), oas_5d_delta={oas_5d_delta_bps:.1f}bps."
+                ),
+                metrics={"effective_spread_bps": quote.effective_spread_bps, "oas_5d_delta_bps": oas_5d_delta_bps},
+                constraints=["MARKET_SPREAD_WIDENING"],
+                action="REDUCE_QUANTITY",
+                alt_qty=reduced_qty,
+            )
+        elif (
+            proposal.action == "SELL"
+            and proposal.version == 1
+            and inst.asset_class == "CORP_BOND"
+            and snapshot.regime == "CREDIT_LIQUIDITY_STRESS"
+            and quote.effective_spread_bps >= max(1.0, inst.base_spread_bps * 2.5)
+            and quote.liquidity_factor < inst.base_liquidity_haircut * 0.65
+            and proposal.quantity >= 2.0 * inst.min_lot_size
+        ):
+            half_qty = max(
+                inst.min_lot_size, float(int((proposal.quantity * 0.5) // inst.min_lot_size)) * inst.min_lot_size
+            )
+            _add(
+                category="MARKET",
+                severity="HIGH",
+                claim="Severe stress-regime illiquidity amplifies full-size liquidation spread cost.",
+                explanation=(
+                    f"SELL {inst.instrument_id} faces {quote.effective_spread_bps:.1f}bps spread "
+                    f"and liquidity_factor={quote.liquidity_factor:.2f}."
+                ),
+                metrics={
+                    "effective_spread_bps": quote.effective_spread_bps,
+                    "liquidity_factor": quote.liquidity_factor,
+                },
+                constraints=["STRESS_EXIT_LIQUIDITY"],
+                action="REDUCE_QUANTITY",
+                alt_qty=half_qty,
+            )
+            _add(
+                category="ALTERNATIVE",
+                severity="HIGH",
+                claim="Staged 50% liquidation exit reduces market impact while preserving liquidity reserve.",
+                explanation=f"Step down liquidation quantity from {proposal.quantity:.1f} to {half_qty:.1f}.",
+                metrics={"staged_quantity": half_qty},
+                constraints=["STAGED_LIQUIDATION"],
+                action="REDUCE_QUANTITY",
+                alt_qty=half_qty,
+            )
 
         # 4. PORTFOLIO probe: concentration caps, approach-limit warnings, liquidity & cash sufficiency.
         if cf.post_cash < -_EPS:
@@ -262,6 +341,7 @@ class ChallengerAgent:
                 )
 
         if is_sector_cap_applicable(inst):
+            pre_sec = cf.pre_sector_weights.get(inst.sector, 0.0)
             post_sec = cf.post_sector_weights.get(inst.sector, 0.0)
             if post_sec > mandate.max_sector_exposure + _EPS and proposal.action == "BUY":
                 _add(
@@ -273,6 +353,73 @@ class ChallengerAgent:
                     constraints=["POL-005"],
                     action="REJECT",
                 )
+            elif (
+                proposal.action == "BUY"
+                and pre_sec >= 0.05
+                and (post_sec - pre_sec) >= 0.05
+                and proposal.quantity >= 2.0 * inst.min_lot_size
+            ):
+                half_qty = max(
+                    inst.min_lot_size,
+                    float(int((proposal.quantity * 0.5) // inst.min_lot_size)) * inst.min_lot_size,
+                )
+                _add(
+                    category="PORTFOLIO",
+                    severity="HIGH",
+                    claim="Incremental allocation compounds correlated same-sector exposure.",
+                    explanation=f"Sector {inst.sector} rises from {pre_sec:.4f} to {post_sec:.4f}.",
+                    metrics={"pre_sector_weight": pre_sec, "post_sector_weight": post_sec},
+                    constraints=["SECTOR_CORRELATION_CLUSTER"],
+                    action="REDUCE_QUANTITY",
+                    alt_qty=half_qty,
+                )
+                _add(
+                    category="ALTERNATIVE",
+                    severity="HIGH",
+                    claim="Halving purchase quantity curbs correlated sector stress concentration.",
+                    explanation=f"Resize {inst.instrument_id} BUY from {proposal.quantity:.1f} to {half_qty:.1f}.",
+                    metrics={"resized_quantity": half_qty},
+                    constraints=["SECTOR_CORRELATION_RESIZE"],
+                    action="REDUCE_QUANTITY",
+                    alt_qty=half_qty,
+                )
+
+        if (
+            proposal.action == "BUY"
+            and cf.pre_cash > 0.0
+            and (cf.pre_cash - cf.post_cash) > 0.45 * cf.pre_cash
+            and (cf.post_cash / max(cf.post_nav, 1.0)) < 0.10
+            and is_issuer_cap_applicable(inst)
+            and cf.post_issuer_weights.get(inst.issuer_id, 0.0) >= 0.65 * mandate.max_issuer_exposure
+            and proposal.quantity >= 2.0 * inst.min_lot_size
+        ):
+            trim_qty = max(
+                inst.min_lot_size,
+                float(int((proposal.quantity * 0.6) // inst.min_lot_size)) * inst.min_lot_size,
+            )
+            _add(
+                category="PORTFOLIO",
+                severity="MODERATE",
+                claim="Large cash drawdown narrows operating liquidity buffer alongside rising issuer concentration.",
+                explanation=(
+                    f"Post-trade cash drops to {cf.post_cash / max(cf.post_nav, 1.0):.3f} of NAV while "
+                    f"{inst.issuer_id} reaches {cf.post_issuer_weights.get(inst.issuer_id, 0.0):.4f}."
+                ),
+                metrics={"post_cash_ratio": cf.post_cash / max(cf.post_nav, 1.0)},
+                constraints=["LIQUIDITY_BUFFER_CONCENTRATION"],
+                action="REDUCE_QUANTITY",
+                alt_qty=trim_qty,
+            )
+            _add(
+                category="ALTERNATIVE",
+                severity="MODERATE",
+                claim="Scaling purchase to 60% size preserves post-trade liquidity buffer above floor.",
+                explanation=f"Compromise sizing of {trim_qty:.1f} units balances yield and liquidity.",
+                metrics={"compromise_quantity": trim_qty},
+                constraints=["LIQUIDITY_CONSERVATION_RESIZE"],
+                action="REDUCE_QUANTITY",
+                alt_qty=trim_qty,
+            )
 
         if cf.post_liquidity_ratio + _EPS < mandate.min_liquidity_ratio and not (
             proposal.action == "SELL" and cf.post_liquidity_ratio >= cf.pre_liquidity_ratio - _EPS
@@ -355,7 +502,10 @@ class ChallengerAgent:
             )
 
         # 6. ALTERNATIVE probe: scan eligible peers for cleaner liquidity, lower spread, higher yield/risk.
-        if proposal.action == "BUY":
+        impaired_target = (
+            quote.effective_spread_bps >= max(40.0, inst.base_spread_bps * 1.5) or oas_5d_delta_bps >= 30.0
+        )
+        if proposal.action == "BUY" and impaired_target:
             best_alt = self._find_superior_peer(
                 target=inst,
                 target_quote=quote,
@@ -433,7 +583,8 @@ class ChallengerAgent:
             + target_quote.liquidity_factor * 5.0
             - target_quote.effective_spread_bps * 0.05
         )
-        best: tuple[float, Instrument, InstrumentQuote] | None = None
+        best_same_sector: tuple[float, Instrument, InstrumentQuote] | None = None
+        best_cross_sector: tuple[float, Instrument, InstrumentQuote] | None = None
         for iid, cand in sorted(instruments.items()):
             if iid == target.instrument_id or cand.asset_class != target.asset_class:
                 continue
@@ -449,14 +600,23 @@ class ChallengerAgent:
                 mandate.investment_horizon_months
             ):
                 continue
-            cand_score = cq.yield_to_maturity * 100.0 + cq.liquidity_factor * 5.0 - cq.effective_spread_bps * 0.05
+            cand_score = (
+                cq.yield_to_maturity * 100.0
+                + cq.liquidity_factor * 5.0
+                - cq.effective_spread_bps * 0.15
+                - float(tier or 1) * 0.40
+            )
             if (
                 cand_score > target_score + 0.75
                 and cq.liquidity_factor >= target_quote.liquidity_factor + 0.05
                 and cq.effective_spread_bps <= target_quote.effective_spread_bps
             ):
-                if best is None or cand_score > best[0]:
-                    best = (cand_score, cand, cq)
+                if cand.sector == target.sector:
+                    if best_same_sector is None or cand_score > best_same_sector[0]:
+                        best_same_sector = (cand_score, cand, cq)
+                elif best_cross_sector is None or cand_score > best_cross_sector[0]:
+                    best_cross_sector = (cand_score, cand, cq)
+        best = best_same_sector if best_same_sector is not None else best_cross_sector
         return None if best is None else (best[1], best[2])
 
 

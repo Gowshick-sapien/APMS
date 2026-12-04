@@ -463,6 +463,12 @@ def evaluate_pol_009(ctx: PolicyEvalContext) -> PolicyEvaluationRecord:
     post_dur = ctx.counterfactual.post_duration
 
     if post_dur > max_dur + _EPS and not (ctx.action == "SELL" and post_dur <= pre_dur + _EPS):
+        mat_exceeded = (
+            ctx.action == "BUY"
+            and ctx.instrument is not None
+            and ctx.instrument.maturity_months_remaining is not None
+            and ctx.instrument.maturity_months_remaining > float(ctx.mandate.investment_horizon_months) + _EPS
+        )
         return _make_record(
             code,
             name,
@@ -471,6 +477,7 @@ def evaluate_pol_009(ctx: PolicyEvalContext) -> PolicyEvaluationRecord:
             reason_code="POL-009_DURATION_CAP_EXCEEDED",
             measured_value=round(post_dur, 6),
             threshold_value=max_dur,
+            details="POL-009_HORIZON_DURATION_MISMATCH" if mat_exceeded else "",
         )
 
     if ctx.action == "BUY" and ctx.instrument is not None and ctx.instrument.maturity_months_remaining is not None:

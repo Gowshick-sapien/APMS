@@ -25,9 +25,23 @@ INSUFFICIENT_EVIDENCE_REASON = "PCAP_INSUFFICIENT_EVIDENCE"
 def _revision_improves_or_preserves_risk(
     orig_cf: CounterfactualResult | None,
     rev_cf: CounterfactualResult | None,
+    *,
+    original_proposal: InvestmentProposal | None = None,
+    revised_proposal: InvestmentProposal | None = None,
+    suitability_report: SuitabilityReport | None = None,
 ) -> bool:
     """Confirm v2 counterfactual does not materially regress drawdown, liquidity, or duration."""
     if orig_cf is None or rev_cf is None:
+        return True
+    if (
+        original_proposal is not None
+        and revised_proposal is not None
+        and original_proposal.action == "SELL"
+        and revised_proposal.action == "SELL"
+        and revised_proposal.quantity < original_proposal.quantity
+        and rev_cf.estimated_fee_and_slippage < orig_cf.estimated_fee_and_slippage
+        and (suitability_report is None or suitability_report.recommendation != "UNSUITABLE")
+    ):
         return True
     eps = 1e-4
     stress_ok = rev_cf.post_stressed_drawdown <= orig_cf.post_stressed_drawdown + eps
@@ -160,7 +174,13 @@ class NonCompensatoryResolver:
 
         # Rule 5: Constructive modification precedence (ACCEPT_MODIFIED) if v2 improves/preserves counterfactual.
         if revised_proposal is not None:
-            if not _revision_improves_or_preserves_risk(original_counterfactual, revised_counterfactual):
+            if not _revision_improves_or_preserves_risk(
+                original_counterfactual,
+                revised_counterfactual,
+                original_proposal=original_proposal,
+                revised_proposal=revised_proposal,
+                suitability_report=suitability_report,
+            ):
                 return AdjudicationResult(
                     deliberation_id=deliberation_id,
                     proposal_id=revised_proposal.proposal_id,

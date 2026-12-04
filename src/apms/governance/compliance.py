@@ -265,6 +265,12 @@ class ComplianceEngine:
         for rec in policy_results:
             if rec.status != "PASS" and rec.reason_code is not None and rec.reason_code not in reason_codes:
                 reason_codes.append(rec.reason_code)
+            if (
+                rec.status != "PASS"
+                and "POL-009_HORIZON_DURATION_MISMATCH" in rec.details
+                and "POL-009_HORIZON_DURATION_MISMATCH" not in reason_codes
+            ):
+                reason_codes.append("POL-009_HORIZON_DURATION_MISMATCH")
 
         # 5. Persist ProofCarryingTradeRow & issue single-use AuthorizationToken ONLY on APPROVED.
         verdict_pct = apply_governance_verdict_to_pct(
