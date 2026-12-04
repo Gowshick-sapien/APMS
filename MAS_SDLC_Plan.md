@@ -89,16 +89,7 @@ flowchart TD
 
 ---
 
-## 3. Pre-Implementation Readiness Gate (Stage 2.0)
-
-Before writing `D2.1` code on branch `track-2-mas`:
-1. **Branch Activation:** Switch from `main` to `track-2-mas` (`git switch track-2-mas`) and verify clean working tree against commit `5fcaf94`.
-2. **Dependency Resolution (`cvxpy`):** Local environment inspection showed `cvxpy` is not yet installed or pinned in `pyproject.toml`. Install `cvxpy` (alongside its default bundled solver `clarabel` / `osqp` / `scs` verified via `python -c "import cvxpy as cp; print(cp.installed_solvers())"`) and pin exact `==` versions in `pyproject.toml` before `D2.3`.
-3. **Tooling Baseline:** Confirm baseline `python -m ruff format --check src tests`, `python -m ruff check src tests`, `python -m mypy src`, and `python -m pytest -q` pass before adding Stage `2A` modules.
-
----
-
-## 4. Detailed Stage-by-Stage Implementation Plan
+## 3. Detailed Stage-by-Stage Implementation Plan
 
 ### Stage 2A — Deterministic Financial, Accounting & Execution Core
 
@@ -240,7 +231,7 @@ Before writing `D2.1` code on branch `track-2-mas`:
 
 ---
 
-## 5. Comprehensive Verification & Validation (V&V) Plan
+## 4. Comprehensive Verification & Validation (V&V) Plan
 
 Every stage must satisfy four mandatory quality gates prior to advancing:
 
@@ -260,7 +251,7 @@ Every stage must satisfy four mandatory quality gates prior to advancing:
 
 ---
 
-## 6. Track 2 Independent Sign-Off Gate & Merge Protocol
+## 5. Track 2 Independent Sign-Off Gate & Merge Protocol
 
 Track 2 closes cleanly on `track-2-mas` **only when all criteria below pass simultaneously**:
 1. Complete `D2.1`–`D2.14` implementation across `src/apms/{financial,governance,deliberation,agents,llm,messaging,simulation}/` with zero dependency on Track 1's 50-account dataset (`datasets/`).
