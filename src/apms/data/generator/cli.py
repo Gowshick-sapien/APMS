@@ -1,0 +1,86 @@
+"""Standalone CLI entrypoint for deterministic dataset configuration and generation."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+from apms.data.generator.config import (
+    DEFAULT_CONFIG_PATH,
+    SeedOrchestrator,
+    build_business_calendar,
+    load_generator_config,
+)
+from apms.governance.schemas import canonical_json_dumps
+
+
+def inspect_generator_plan(config_path: Path = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
+    """Validate configuration, derive isolated domain seeds, and compute canonical plan digest."""
+    spec, config_sha256 = load_generator_config(config_path)
+    orchestrator = SeedOrchestrator(
+        root_seed=spec.root_seed,
+        derived_sub_seeds=spec.derived_sub_seeds,
+    )
+    calendar = build_business_calendar(spec.start_date, spec.num_sessions)
+
+    # Consume zero draws on underlying RNG streams while verifying all 7 streams instantiate cleanly.
+    stream_check = {domain: orchestrator.rng(domain) is not None for domain in spec.derived_sub_seeds}
+
+    summary: dict[str, Any] = {
+        "data_schema_version": spec.data_schema_version,
+        "config_sha256": config_sha256,
+        "root_seed": spec.root_seed,
+        "derived_sub_seeds": spec.derived_sub_seeds,
+        "stream_check": stream_check,
+        "counts": {
+            "clients": spec.num_clients,
+            "instruments": spec.num_instruments,
+            "sessions": spec.num_sessions,
+            "snapshots": len(calendar),
+            "regimes": len(spec.regimes),
+            "discrete_events": len(spec.discrete_events),
+        },
+        "calendar_span": {
+            "session_0": calendar[0],
+            "session_1": calendar[1],
+            "session_last": calendar[-1],
+        },
+    }
+    plan_digest = hashlib.sha256(canonical_json_dumps(summary).encode("utf-8")).hexdigest()
+    summary["plan_sha256"] = plan_digest
+    return summary
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="apms-data-generator",
+        description="Deterministic APMS synthetic dataset configuration validator and generator CLI.",
+    )
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=DEFAULT_CONFIG_PATH,
+        help="Path to YAML generator configuration.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("datasets"),
+        help="Root directory where versioned dataset artifacts will be emitted.",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+    summary = inspect_generator_plan(args.config)
+    print(json.dumps(summary, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
