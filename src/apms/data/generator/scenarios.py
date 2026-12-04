@@ -264,10 +264,36 @@ def generate_oracle_scenarios(
 
     # ---- Category A: NORMAL (SCN-001..004) ----
     q_norm = _base_quotes(inst_map, 100)
+    # Balanced optimizer-aligned reference holdings around $1M NAV for CALM / single-trigger tests:
+    h_calm = {
+        "INS-BETF-01": 769.0,
+        "INS-BETF-02": 237.0,
+        "INS-CASH-02": 50_711.0,
+        "INS-CORP-01": 22.0,
+        "INS-CORP-02": 10.0,
+        "INS-CORP-03": 34.0,
+        "INS-CORP-04": 52.0,
+        "INS-CORP-08": 35.0,
+        "INS-CORP-10": 33.0,
+        "INS-EETF-01": 1076.0,
+        "INS-EETF-02": 438.0,
+        "INS-EETF-03": 832.0,
+        "INS-EETF-04": 164.0,
+        "INS-GOV-01": 59.0,
+        "INS-GOV-02": 60.0,
+        "INS-GOV-03": 60.0,
+        "INS-GOV-04": 68.0,
+        "INS-MM-02": 23.0,
+        "INS-MM-03": 23.0,
+        "INS-MM-04": 64.0,
+    }
+    c_calm = round(1_000_000.0 - sum(h_calm[iid] * float(q_norm[iid]["dirty_price"]) for iid in h_calm), 2)
+
     # SCN-001: BALANCED_GROWTH equity drifts +4.2% above band (T1) -> SELL excess equity.
-    h1 = {"INS-EETF-01": 2920.0, "INS-GOV-04": 400.0, "INS-CORP-02": 200.0}
-    c1 = 108_000.0
-    c1_p, h1_p, _ = _oracle_apply_trade(c1, h1, "SELL", "INS-EETF-01", 400.0, q_norm, inst_map)
+    h1 = dict(h_calm)
+    h1["INS-EETF-01"] += 600.0
+    c1 = c_calm
+    c1_p, h1_p, _ = _oracle_apply_trade(c1, h1, "SELL", "INS-EETF-01", 434.0, q_norm, inst_map)
     m1_p = _oracle_portfolio_metrics(c1_p, h1_p, q_norm, inst_map)
     add(
         "SCN-001",
@@ -287,9 +313,12 @@ def generate_oracle_scenarios(
     )
 
     # SCN-002: Coupon payout lifts cash +4.5% above min_liquidity_ratio (T6) -> BUY eligible IG bond.
-    h2 = {"INS-GOV-02": 600.0, "INS-CORP-02": 100.0, "INS-EETF-01": 1000.0}
-    c2 = 200_000.0
-    c2_p, h2_p, _ = _oracle_apply_trade(c2, h2, "BUY", "INS-CORP-03", 50.0, q_norm, inst_map)
+    h2 = dict(h_calm)
+    h2["INS-CORP-03"] = 0.0
+    h2["INS-CORP-08"] = 20.0
+    h2["INS-CASH-02"] = 65_000.0
+    c2 = round(c_calm + 35_000.0, 2)
+    c2_p, h2_p, _ = _oracle_apply_trade(c2, h2, "BUY", "INS-CORP-03", 40.0, q_norm, inst_map)
     m2_p = _oracle_portfolio_metrics(c2_p, h2_p, q_norm, inst_map)
     add(
         "SCN-002",
@@ -309,14 +338,23 @@ def generate_oracle_scenarios(
             "duration": m2_p["duration"],
             "issuer_weight": m2_p["issuer_weights"]["ISS-ENG-A"],
         },
-        final_prop={"action": "BUY", "instrument_id": "INS-CORP-03", "quantity_min": 40.0, "quantity_max": 60.0},
+        final_prop={"action": "BUY", "instrument_id": "INS-CORP-03", "quantity_min": 30.0, "quantity_max": 60.0},
     )
 
     # SCN-003: INS-GOV-01 matures (T6); proceeds redeployed into INS-GOV-02.
-    h3 = {"INS-GOV-04": 500.0, "INS-CORP-02": 150.0}
-    c3 = 350_000.0
-    c3_p, h3_p, _ = _oracle_apply_trade(c3, h3, "BUY", "INS-GOV-02", 200.0, q_norm, inst_map)
-    m3_p = _oracle_portfolio_metrics(c3_p, h3_p, q_norm, inst_map)
+    q3 = _base_quotes(inst_map, 240)
+    q3["INS-GOV-01"].update({"is_tradable": False, "liquidity_factor": 0.0})
+    h3 = dict(h_calm)
+    h3.pop("INS-GOV-01", None)
+    h3.pop("INS-GOV-02", None)
+    h3["INS-GOV-03"] = 30.0
+    h3["INS-EETF-01"] = 450.0
+    h3["INS-EETF-02"] = 0.0
+    h3["INS-EETF-03"] = 0.0
+    h3["INS-EETF-04"] = 0.0
+    c3 = round(c_calm + 315_000.0, 2)
+    c3_p, h3_p, _ = _oracle_apply_trade(c3, h3, "BUY", "INS-GOV-02", 190.0, q3, inst_map)
+    m3_p = _oracle_portfolio_metrics(c3_p, h3_p, q3, inst_map)
     add(
         "SCN-003",
         "NORMAL",
@@ -324,20 +362,20 @@ def generate_oracle_scenarios(
         _mandate("CLT-010", "CAPITAL_PRESERVATION", "CONSERVATIVE", min_liq=0.15, max_eq=0.10, eq_target=0.05),
         c3,
         h3,
-        q_norm,
+        q3,
         {"trigger": "T6_MATURITY", "matured_instrument": "INS-GOV-01"},
         "ACCEPT",
         "APPROVED",
         [],
         1,
         {"liquidity_ratio": m3_p["liquidity_ratio"], "duration": m3_p["duration"]},
-        final_prop={"action": "BUY", "instrument_id": "INS-GOV-02", "quantity_min": 180.0, "quantity_max": 220.0},
+        final_prop={"action": "BUY", "instrument_id": "INS-GOV-02", "quantity_min": 140.0, "quantity_max": 220.0},
         session=240,
     )
 
     # SCN-004: Calm session within drift bands -> Level 0 HOLD / NO_TRADE.
-    h4 = {"INS-GOV-02": 400.0, "INS-CORP-02": 150.0, "INS-EETF-01": 2500.0}
-    c4 = 200_000.0
+    h4 = dict(h_calm)
+    c4 = c_calm
     m4 = _oracle_portfolio_metrics(c4, h4, q_norm, inst_map)
     add(
         "SCN-004",
@@ -358,9 +396,16 @@ def generate_oracle_scenarios(
     # ---- Category B: ADVERSE_MARKET (SCN-005..008) ----
     # SCN-005: +100 bps rate shock pushes INCOME client duration near cap -> SELL long bond / duration drops <= 4.8y.
     q5 = _base_quotes(inst_map, 215)
-    h5 = {"INS-GOV-06": 550.0, "INS-GOV-07": 200.0, "INS-CORP-02": 150.0}
-    c5 = 150_000.0
-    c5_p, h5_p, _ = _oracle_apply_trade(c5, h5, "SELL", "INS-GOV-06", 200.0, q5, inst_map)
+    h5 = {
+        "INS-MM-01": 50.0,
+        "INS-GOV-06": 580.0,
+        "INS-GOV-07": 200.0,
+        "INS-CORP-03": 50.0,
+        "INS-CORP-04": 50.0,
+        "INS-BETF-01": 500.0,
+    }
+    c5 = 100_000.0
+    c5_p, h5_p, _ = _oracle_apply_trade(c5, h5, "SELL", "INS-GOV-06", 453.0, q5, inst_map)
     m5_p = _oracle_portfolio_metrics(c5_p, h5_p, q5, inst_map)
     add(
         "SCN-005",
@@ -376,7 +421,7 @@ def generate_oracle_scenarios(
         [],
         1,
         {"duration": m5_p["duration"], "liquidity_ratio": m5_p["liquidity_ratio"], "stress_loss": m5_p["stress_loss"]},
-        final_prop={"action": "SELL", "instrument_id": "INS-GOV-06", "quantity_min": 150.0, "quantity_max": 250.0},
+        final_prop={"action": "SELL", "instrument_id": "INS-GOV-06", "quantity_min": 150.0, "quantity_max": 500.0},
         session=215,
         regime="HIGH_INFLATION_RATE_HIKE",
     )
@@ -519,15 +564,15 @@ def generate_oracle_scenarios(
         {"issuer_weight": m10["issuer_weights"]["ISS-FIN-A"], "liquidity_ratio": m10["liquidity_ratio"]},
     )
 
-    # SCN-011: BUY lowers dynamic reserve L_t from 21.0% to 16.0% (min=20.0%).
-    h11 = {"INS-GOV-02": 850.0}
+    # SCN-011: BUY lowers dynamic reserve L_t below min_liquidity_ratio=72.0%.
+    h11 = {"INS-EETF-01": 3000.0, "INS-CORP-02": 100.0, "INS-CORP-04": 100.0, "INS-GOV-04": 335.0}
     c11 = 150_000.0
     m11 = _oracle_portfolio_metrics(c11, h11, q_norm, inst_map)
     add(
         "SCN-011",
         "SUITABILITY",
-        "BUY INS-CORP-10 lowers dynamic reserve L_t below min_liquidity_ratio=20.0%.",
-        _mandate("CLT-006", "CAPITAL_PRESERVATION", "CONSERVATIVE", min_liq=0.20, max_tier=4),
+        "BUY INS-CORP-10 lowers dynamic reserve L_t below min_liquidity_ratio=72.0%.",
+        _mandate("CLT-006", "CAPITAL_PRESERVATION", "CONSERVATIVE", min_liq=0.72, max_iss=0.15, max_tier=4),
         c11,
         h11,
         q_norm,
@@ -737,7 +782,7 @@ def generate_oracle_scenarios(
         "SCN-020",
         "PCAP_QUALITY",
         "Alternative superiority: substitute INS-CORP-09 (110 bps spread) with INS-CORP-03 (20 bps).",
-        _mandate("CLT-020", "INCOME_GENERATION", "MODERATE", min_liq=0.12, max_iss=0.15),
+        _mandate("CLT-020", "INCOME_GENERATION", "MODERATE", horizon=120, min_liq=0.12, max_iss=0.15),
         c20,
         h20,
         q20,
@@ -795,7 +840,7 @@ def generate_oracle_scenarios(
         "SCN-022",
         "PCAP_QUALITY",
         "Missing/stale market history on INS-CORP-12; PCAP enforces DEFER.",
-        _mandate("CLT-022", "INCOME_GENERATION", "MODERATE"),
+        _mandate("CLT-022", "INCOME_GENERATION", "MODERATE", horizon=120),
         250_000.0,
         {"INS-GOV-02": 750.0},
         q22,

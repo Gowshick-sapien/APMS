@@ -26,17 +26,17 @@
     "instruments/instruments_v1.json": {
       "path": "datasets/instruments/instruments_v1.json",
       "sha256": "0c1904c9075ab3e779c8cb65f4205817e11f01cb624ca27a6802942362010987",
-      "bytes": 35252
+      "bytes": 36493
     },
     "clients/clients_v1.json": {
       "path": "datasets/clients/clients_v1.json",
       "sha256": "b249331f99e2e050d5738e6e608eb6d8a03f1abe3496276c33086661c712e69f",
-      "bytes": 62558
+      "bytes": 64625
     },
     "clients/initial_portfolios_v1.json": {
       "path": "datasets/clients/initial_portfolios_v1.json",
       "sha256": "cb28a8b40bf40eb026613f768520247813dd85b5affa0ac7aa6411e4341e6b70",
-      "bytes": 26270
+      "bytes": 27285
     },
     "market/macro_snapshots_v1.parquet": {
       "path": "datasets/market/macro_snapshots_v1.parquet",
@@ -51,15 +51,15 @@
     "market/market_events_v1.json": {
       "path": "datasets/market/market_events_v1.json",
       "sha256": "93f7b83e683dedbfa2e0141c1747fec0ad1ab6427f27f928d856b4258189a87f",
-      "bytes": 6228
+      "bytes": 6480
     },
     "scenarios/oracle_scenarios_v1.json": {
       "path": "datasets/scenarios/oracle_scenarios_v1.json",
-      "sha256": "428ad71d239a3dde158b56d2248f8c0addf71cc640c287fbd0e60618aa3ee136",
-      "bytes": 642334
+      "sha256": "f466bde57541394322f4434417437b80c78c0255f7d13da6c72829a94d061a38",
+      "bytes": 645934
     }
   },
-  "dataset_content_sha256": "a905734ed91233902b136fac5dd3b6f8e257a1307e496431f3ba469bb5c9f89d",
+  "dataset_content_sha256": "b363882a0fd4c83e086c27568c3c197214f046acf2d796a0cf90ebc0e52a9f4d",
   "validation_summary": {
     "structural": "PASS",
     "financial": "PASS",
@@ -68,5 +68,5 @@
     "cross_domain": "PASS",
     "accounting": "PASS"
   },
-  "generated_utc": "2026-12-04T06:25:16Z"
+  "generated_utc": "2026-12-04T19:09:49Z"
 }

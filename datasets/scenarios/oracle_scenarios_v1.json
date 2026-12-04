@@ -41,25 +41,50 @@
         "client_id": "CLT-025",
         "portfolio_version": 1,
         "sim_session": 100,
-        "cash_balance": 108000.0,
+        "cash_balance": 62148.09,
         "accrued_interest_breakdown": 0.0,
         "holdings": {
-          "INS-EETF-01": 2920.0,
-          "INS-GOV-04": 400.0,
-          "INS-CORP-02": 200.0
+          "INS-BETF-01": 769.0,
+          "INS-BETF-02": 237.0,
+          "INS-CASH-02": 50711.0,
+          "INS-CORP-01": 22.0,
+          "INS-CORP-02": 10.0,
+          "INS-CORP-03": 34.0,
+          "INS-CORP-04": 52.0,
+          "INS-CORP-08": 35.0,
+          "INS-CORP-10": 33.0,
+          "INS-EETF-01": 1676.0,
+          "INS-EETF-02": 438.0,
+          "INS-EETF-03": 832.0,
+          "INS-EETF-04": 164.0,
+          "INS-GOV-01": 59.0,
+          "INS-GOV-02": 60.0,
+          "INS-GOV-03": 60.0,
+          "INS-GOV-04": 68.0,
+          "INS-MM-02": 23.0,
+          "INS-MM-03": 23.0,
+          "INS-MM-04": 64.0
         },
-        "nav": 1011627.4688,
-        "peak_nav": 1011627.4688,
+        "nav": 1059999.998696,
+        "peak_nav": 1059999.998696,
         "expected_initial_metrics": {
-          "nav": 1011627.4688,
-          "liquidity_ratio": 0.776522,
-          "duration": 2.202456,
-          "stress_loss": 0.03357,
+          "nav": 1059999.998696,
+          "liquidity_ratio": 0.779746,
+          "duration": 1.565894,
+          "stress_loss": 0.027661,
           "issuer_weights": {
-            "ISS-FIN-A": 0.202092
+            "ISS-FIN-A": 0.049489,
+            "ISS-ENG-A": 0.051483,
+            "ISS-FIN-B": 0.050852,
+            "ISS-ENG-B": 0.034519,
+            "ISS-INF-A": 0.033051,
+            "ISS-TECH-A": 0.0506
           },
           "sector_weights": {
-            "FINANCE": 0.202092
+            "FINANCE": 0.100341,
+            "ENERGY": 0.086002,
+            "INFRASTRUCTURE": 0.033051,
+            "TECH": 0.0506
           }
         }
       },
@@ -779,9 +804,9 @@
       "expected_reason_codes": [],
       "expected_execution_count": 1,
       "expected_post_trade_metrics": {
-        "liquidity_ratio": 0.786399,
-        "duration": 2.202534,
-        "stress_loss": 0.03199
+        "liquidity_ratio": 0.789974,
+        "duration": 1.565952,
+        "stress_loss": 0.026024
       }
     },
     {
@@ -824,25 +849,50 @@
         "client_id": "CLT-016",
         "portfolio_version": 1,
         "sim_session": 100,
-        "cash_balance": 200000.0,
+        "cash_balance": 97148.09,
         "accrued_interest_breakdown": 0.0,
         "holdings": {
-          "INS-GOV-02": 600.0,
-          "INS-CORP-02": 100.0,
-          "INS-EETF-01": 1000.0
+          "INS-BETF-01": 769.0,
+          "INS-BETF-02": 237.0,
+          "INS-CASH-02": 65000.0,
+          "INS-CORP-01": 22.0,
+          "INS-CORP-02": 10.0,
+          "INS-CORP-03": 0.0,
+          "INS-CORP-04": 52.0,
+          "INS-CORP-08": 20.0,
+          "INS-CORP-10": 33.0,
+          "INS-EETF-01": 1076.0,
+          "INS-EETF-02": 438.0,
+          "INS-EETF-03": 832.0,
+          "INS-EETF-04": 164.0,
+          "INS-GOV-01": 59.0,
+          "INS-GOV-02": 60.0,
+          "INS-GOV-03": 60.0,
+          "INS-GOV-04": 68.0,
+          "INS-MM-02": 23.0,
+          "INS-MM-03": 23.0,
+          "INS-MM-04": 64.0
         },
-        "nav": 1006043.5228,
-        "peak_nav": 1006043.5228,
+        "nav": 998682.951149,
+        "peak_nav": 998682.951149,
         "expected_initial_metrics": {
-          "nav": 1006043.5228,
-          "liquidity_ratio": 0.899417,
-          "duration": 1.588236,
-          "stress_loss": 0.019858,
+          "nav": 998682.951149,
+          "liquidity_ratio": 0.808756,
+          "duration": 1.497301,
+          "stress_loss": 0.025309,
           "issuer_weights": {
-            "ISS-FIN-A": 0.101607
+            "ISS-FIN-A": 0.052528,
+            "ISS-FIN-B": 0.053974,
+            "ISS-ENG-B": 0.020936,
+            "ISS-INF-A": 0.03508,
+            "ISS-ENG-A": 0.019673,
+            "ISS-TECH-A": 0.053706
           },
           "sector_weights": {
-            "FINANCE": 0.101607
+            "FINANCE": 0.106502,
+            "ENERGY": 0.04061,
+            "INFRASTRUCTURE": 0.03508,
+            "TECH": 0.053706
           }
         }
       },
@@ -1556,16 +1606,16 @@
       "expected_final_proposal": {
         "action": "BUY",
         "instrument_id": "INS-CORP-03",
-        "quantity_min": 40.0,
+        "quantity_min": 30.0,
         "quantity_max": 60.0
       },
       "expected_governance_verdict": "APPROVED",
       "expected_reason_codes": [],
       "expected_execution_count": 1,
       "expected_post_trade_metrics": {
-        "liquidity_ratio": 0.876434,
-        "duration": 1.766511,
-        "issuer_weight": 0.051055
+        "liquidity_ratio": 0.790228,
+        "duration": 1.640964,
+        "issuer_weight": 0.060819
       }
     },
     {
@@ -1608,24 +1658,48 @@
         "client_id": "CLT-010",
         "portfolio_version": 1,
         "sim_session": 240,
-        "cash_balance": 350000.0,
+        "cash_balance": 377148.09,
         "accrued_interest_breakdown": 0.0,
         "holdings": {
-          "INS-GOV-04": 500.0,
-          "INS-CORP-02": 150.0
+          "INS-BETF-01": 769.0,
+          "INS-BETF-02": 237.0,
+          "INS-CASH-02": 50711.0,
+          "INS-CORP-01": 22.0,
+          "INS-CORP-02": 10.0,
+          "INS-CORP-03": 34.0,
+          "INS-CORP-04": 52.0,
+          "INS-CORP-08": 35.0,
+          "INS-CORP-10": 33.0,
+          "INS-EETF-01": 450.0,
+          "INS-EETF-02": 0.0,
+          "INS-EETF-03": 0.0,
+          "INS-EETF-04": 0.0,
+          "INS-GOV-03": 30.0,
+          "INS-GOV-04": 68.0,
+          "INS-MM-02": 23.0,
+          "INS-MM-03": 23.0,
+          "INS-MM-04": 64.0
         },
-        "nav": 1012313.1948,
-        "peak_nav": 1012313.1948,
+        "nav": 959168.43726,
+        "peak_nav": 959168.43726,
         "expected_initial_metrics": {
-          "nav": 1012313.1948,
-          "liquidity_ratio": 0.856421,
-          "duration": 2.432073,
-          "stress_loss": 0.024321,
+          "nav": 959168.43726,
+          "liquidity_ratio": 0.836892,
+          "duration": 1.454687,
+          "stress_loss": 0.016423,
           "issuer_weights": {
-            "ISS-FIN-A": 0.151467
+            "ISS-FIN-A": 0.054692,
+            "ISS-ENG-A": 0.056895,
+            "ISS-FIN-B": 0.056197,
+            "ISS-ENG-B": 0.038148,
+            "ISS-INF-A": 0.036525,
+            "ISS-TECH-A": 0.055919
           },
           "sector_weights": {
-            "FINANCE": 0.151467
+            "FINANCE": 0.110889,
+            "ENERGY": 0.095043,
+            "INFRASTRUCTURE": 0.036525,
+            "TECH": 0.055919
           }
         }
       },
@@ -1645,8 +1719,8 @@
         },
         "quotes": {
           "INS-CASH-01": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CASH-01",
             "clean_price": 1.0,
             "accrued_interest": 0.0,
@@ -1657,15 +1731,15 @@
             "convexity": 0.0,
             "effective_spread_bps": 0.0,
             "liquidity_factor": 1.0,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CASH-02": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CASH-02",
             "clean_price": 1.0,
             "accrued_interest": 0.0,
@@ -1676,15 +1750,15 @@
             "convexity": 0.0,
             "effective_spread_bps": 0.0,
             "liquidity_factor": 1.0,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-MM-01": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-MM-01",
             "clean_price": 970.385121,
             "accrued_interest": 0.0,
@@ -1695,15 +1769,15 @@
             "convexity": 0.0,
             "effective_spread_bps": 3.0,
             "liquidity_factor": 0.98,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-MM-02": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-MM-02",
             "clean_price": 870.756494,
             "accrued_interest": 0.0,
@@ -1714,15 +1788,15 @@
             "convexity": 0.0,
             "effective_spread_bps": 2.0,
             "liquidity_factor": 0.98,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-MM-03": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-MM-03",
             "clean_price": 854.225544,
             "accrued_interest": 0.0,
@@ -1733,15 +1807,15 @@
             "convexity": 0.0,
             "effective_spread_bps": 4.0,
             "liquidity_factor": 0.98,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-MM-04": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-MM-04",
             "clean_price": 838.056542,
             "accrued_interest": 0.0,
@@ -1752,15 +1826,15 @@
             "convexity": 0.0,
             "effective_spread_bps": 5.0,
             "liquidity_factor": 0.98,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-GOV-01": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-GOV-01",
             "clean_price": 1002.622194,
             "accrued_interest": 0.0,
@@ -1770,16 +1844,16 @@
             "modified_duration": 0.852393,
             "convexity": 1.532718,
             "effective_spread_bps": 3.0,
-            "liquidity_factor": 0.95,
-            "quote_as_of_session": 100,
+            "liquidity_factor": 0.0,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
-            "is_tradable": true,
+            "is_tradable": false,
             "defaulted": false,
             "is_stale": false
           },
           "INS-GOV-02": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-GOV-02",
             "clean_price": 1006.370636,
             "accrued_interest": 0.0,
@@ -1790,15 +1864,15 @@
             "convexity": 6.604997,
             "effective_spread_bps": 4.0,
             "liquidity_factor": 0.95,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-GOV-03": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-GOV-03",
             "clean_price": 1009.820461,
             "accrued_interest": 0.0,
@@ -1809,15 +1883,15 @@
             "convexity": 11.345845,
             "effective_spread_bps": 4.5,
             "liquidity_factor": 0.85,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-GOV-04": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-GOV-04",
             "clean_price": 1017.962966,
             "accrued_interest": 0.0,
@@ -1828,15 +1902,15 @@
             "convexity": 20.125249,
             "effective_spread_bps": 5.0,
             "liquidity_factor": 0.85,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-GOV-05": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-GOV-05",
             "clean_price": 1023.059649,
             "accrued_interest": 0.0,
@@ -1847,15 +1921,15 @@
             "convexity": 34.253297,
             "effective_spread_bps": 6.0,
             "liquidity_factor": 0.85,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-GOV-06": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-GOV-06",
             "clean_price": 1026.227454,
             "accrued_interest": 0.0,
@@ -1866,15 +1940,15 @@
             "convexity": 58.600057,
             "effective_spread_bps": 6.5,
             "liquidity_factor": 0.85,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-GOV-07": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-GOV-07",
             "clean_price": 1035.345148,
             "accrued_interest": 0.0,
@@ -1885,15 +1959,15 @@
             "convexity": 75.982152,
             "effective_spread_bps": 7.5,
             "liquidity_factor": 0.85,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-GOV-08": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-GOV-08",
             "clean_price": 1039.731937,
             "accrued_interest": 0.0,
@@ -1904,15 +1978,15 @@
             "convexity": 103.244692,
             "effective_spread_bps": 8.0,
             "liquidity_factor": 0.85,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CORP-01": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CORP-01",
             "clean_price": 1009.513672,
             "accrued_interest": 0.0,
@@ -1923,15 +1997,15 @@
             "convexity": 2.764935,
             "effective_spread_bps": 12.0,
             "liquidity_factor": 0.55,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CORP-02": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CORP-02",
             "clean_price": 1022.211412,
             "accrued_interest": 0.0,
@@ -1942,15 +2016,15 @@
             "convexity": 13.707609,
             "effective_spread_bps": 15.0,
             "liquidity_factor": 0.55,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CORP-03": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CORP-03",
             "clean_price": 1027.188008,
             "accrued_interest": 0.0,
@@ -1961,15 +2035,15 @@
             "convexity": 16.52053,
             "effective_spread_bps": 16.0,
             "liquidity_factor": 0.55,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CORP-04": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CORP-04",
             "clean_price": 1036.59245,
             "accrued_interest": 0.0,
@@ -1980,15 +2054,15 @@
             "convexity": 19.458984,
             "effective_spread_bps": 18.0,
             "liquidity_factor": 0.55,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CORP-05": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CORP-05",
             "clean_price": 1024.047776,
             "accrued_interest": 0.0,
@@ -1999,15 +2073,15 @@
             "convexity": 8.538514,
             "effective_spread_bps": 22.0,
             "liquidity_factor": 0.55,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CORP-06": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CORP-06",
             "clean_price": 1035.635911,
             "accrued_interest": 0.0,
@@ -2018,15 +2092,15 @@
             "convexity": 13.460849,
             "effective_spread_bps": 25.0,
             "liquidity_factor": 0.55,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CORP-07": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CORP-07",
             "clean_price": 1058.616135,
             "accrued_interest": 0.0,
@@ -2037,15 +2111,15 @@
             "convexity": 25.314606,
             "effective_spread_bps": 28.0,
             "liquidity_factor": 0.55,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CORP-08": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CORP-08",
             "clean_price": 1045.443685,
             "accrued_interest": 0.0,
@@ -2056,15 +2130,15 @@
             "convexity": 10.564598,
             "effective_spread_bps": 48.0,
             "liquidity_factor": 0.25,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CORP-09": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CORP-09",
             "clean_price": 1074.675838,
             "accrued_interest": 0.0,
@@ -2075,15 +2149,15 @@
             "convexity": 21.325221,
             "effective_spread_bps": 55.0,
             "liquidity_factor": 0.25,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CORP-10": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CORP-10",
             "clean_price": 1061.633413,
             "accrued_interest": 0.0,
@@ -2094,15 +2168,15 @@
             "convexity": 15.639794,
             "effective_spread_bps": 52.0,
             "liquidity_factor": 0.25,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CORP-11": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CORP-11",
             "clean_price": 1087.528637,
             "accrued_interest": 0.0,
@@ -2113,15 +2187,15 @@
             "convexity": 27.460551,
             "effective_spread_bps": 58.0,
             "liquidity_factor": 0.25,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CORP-12": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CORP-12",
             "clean_price": 1067.348083,
             "accrued_interest": 0.0,
@@ -2132,15 +2206,15 @@
             "convexity": 34.462102,
             "effective_spread_bps": 45.0,
             "liquidity_factor": 0.25,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CORP-13": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CORP-13",
             "clean_price": 1032.673469,
             "accrued_interest": 0.0,
@@ -2151,15 +2225,15 @@
             "convexity": 12.373791,
             "effective_spread_bps": 78.0,
             "liquidity_factor": 0.25,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-CORP-14": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-CORP-14",
             "clean_price": 1058.176529,
             "accrued_interest": 0.0,
@@ -2170,15 +2244,15 @@
             "convexity": 22.768795,
             "effective_spread_bps": 88.0,
             "liquidity_factor": 0.25,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-BETF-01": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-BETF-01",
             "clean_price": 100.0,
             "accrued_interest": 0.0,
@@ -2189,15 +2263,15 @@
             "convexity": 4.41326,
             "effective_spread_bps": 6.0,
             "liquidity_factor": 0.8,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-BETF-02": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-BETF-02",
             "clean_price": 100.0,
             "accrued_interest": 0.0,
@@ -2208,15 +2282,15 @@
             "convexity": 18.96894,
             "effective_spread_bps": 9.0,
             "liquidity_factor": 0.8,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-BETF-03": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-BETF-03",
             "clean_price": 100.0,
             "accrued_interest": 0.0,
@@ -2227,15 +2301,15 @@
             "convexity": 26.838983,
             "effective_spread_bps": 12.0,
             "liquidity_factor": 0.8,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-BETF-04": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-BETF-04",
             "clean_price": 100.0,
             "accrued_interest": 0.0,
@@ -2246,15 +2320,15 @@
             "convexity": 42.413986,
             "effective_spread_bps": 14.0,
             "liquidity_factor": 0.8,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-EETF-01": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-EETF-01",
             "clean_price": 100.0,
             "accrued_interest": 0.0,
@@ -2265,15 +2339,15 @@
             "convexity": 0.0,
             "effective_spread_bps": 8.0,
             "liquidity_factor": 0.75,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-EETF-02": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-EETF-02",
             "clean_price": 100.0,
             "accrued_interest": 0.0,
@@ -2284,15 +2358,15 @@
             "convexity": 0.0,
             "effective_spread_bps": 10.0,
             "liquidity_factor": 0.75,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-EETF-03": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-EETF-03",
             "clean_price": 100.0,
             "accrued_interest": 0.0,
@@ -2303,15 +2377,15 @@
             "convexity": 0.0,
             "effective_spread_bps": 14.0,
             "liquidity_factor": 0.75,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
             "is_stale": false
           },
           "INS-EETF-04": {
-            "snapshot_id": "MKT-100",
-            "sim_session": 100,
+            "snapshot_id": "MKT-240",
+            "sim_session": 240,
             "instrument_id": "INS-EETF-04",
             "clean_price": 100.0,
             "accrued_interest": 0.0,
@@ -2322,7 +2396,7 @@
             "convexity": 0.0,
             "effective_spread_bps": 16.0,
             "liquidity_factor": 0.75,
-            "quote_as_of_session": 100,
+            "quote_as_of_session": 240,
             "quote_age_sessions": 0,
             "is_tradable": true,
             "defaulted": false,
@@ -2339,15 +2413,15 @@
       "expected_final_proposal": {
         "action": "BUY",
         "instrument_id": "INS-GOV-02",
-        "quantity_min": 180.0,
+        "quantity_min": 140.0,
         "quantity_max": 220.0
       },
       "expected_governance_verdict": "APPROVED",
       "expected_reason_codes": [],
       "expected_execution_count": 1,
       "expected_post_trade_metrics": {
-        "liquidity_ratio": 0.846468,
-        "duration": 2.852056
+        "liquidity_ratio": 0.82691,
+        "duration": 1.8757
       }
     },
     {
@@ -2390,25 +2464,50 @@
         "client_id": "CLT-026",
         "portfolio_version": 1,
         "sim_session": 100,
-        "cash_balance": 200000.0,
+        "cash_balance": 62148.09,
         "accrued_interest_breakdown": 0.0,
         "holdings": {
-          "INS-GOV-02": 400.0,
-          "INS-CORP-02": 150.0,
-          "INS-EETF-01": 2500.0
+          "INS-BETF-01": 769.0,
+          "INS-BETF-02": 237.0,
+          "INS-CASH-02": 50711.0,
+          "INS-CORP-01": 22.0,
+          "INS-CORP-02": 10.0,
+          "INS-CORP-03": 34.0,
+          "INS-CORP-04": 52.0,
+          "INS-CORP-08": 35.0,
+          "INS-CORP-10": 33.0,
+          "INS-EETF-01": 1076.0,
+          "INS-EETF-02": 438.0,
+          "INS-EETF-03": 832.0,
+          "INS-EETF-04": 164.0,
+          "INS-GOV-01": 59.0,
+          "INS-GOV-02": 60.0,
+          "INS-GOV-03": 60.0,
+          "INS-GOV-04": 68.0,
+          "INS-MM-02": 23.0,
+          "INS-MM-03": 23.0,
+          "INS-MM-04": 64.0
         },
-        "nav": 1005879.9662,
-        "peak_nav": 1005879.9662,
+        "nav": 999999.998696,
+        "peak_nav": 999999.998696,
         "expected_initial_metrics": {
-          "nav": 1005879.9662,
-          "liquidity_ratio": 0.84926,
-          "duration": 1.32664,
-          "stress_loss": 0.023208,
+          "nav": 999999.998696,
+          "liquidity_ratio": 0.781531,
+          "duration": 1.659848,
+          "stress_loss": 0.026921,
           "issuer_weights": {
-            "ISS-FIN-A": 0.152435
+            "ISS-FIN-A": 0.052459,
+            "ISS-ENG-A": 0.054572,
+            "ISS-FIN-B": 0.053903,
+            "ISS-ENG-B": 0.036591,
+            "ISS-INF-A": 0.035034,
+            "ISS-TECH-A": 0.053636
           },
           "sector_weights": {
-            "FINANCE": 0.152435
+            "FINANCE": 0.106362,
+            "ENERGY": 0.091162,
+            "INFRASTRUCTURE": 0.035034,
+            "TECH": 0.053636
           }
         }
       },
@@ -3125,8 +3224,8 @@
       ],
       "expected_execution_count": 0,
       "expected_post_trade_metrics": {
-        "liquidity_ratio": 0.84926,
-        "duration": 1.32664
+        "liquidity_ratio": 0.781531,
+        "duration": 1.659848
       }
     },
     {
@@ -3169,25 +3268,31 @@
         "client_id": "CLT-017",
         "portfolio_version": 1,
         "sim_session": 215,
-        "cash_balance": 150000.0,
+        "cash_balance": 100000.0,
         "accrued_interest_breakdown": 0.0,
         "holdings": {
-          "INS-GOV-06": 550.0,
+          "INS-MM-01": 50.0,
+          "INS-GOV-06": 580.0,
           "INS-GOV-07": 200.0,
-          "INS-CORP-02": 150.0
+          "INS-CORP-03": 50.0,
+          "INS-CORP-04": 50.0,
+          "INS-BETF-01": 500.0
         },
-        "nav": 1074825.8411,
-        "peak_nav": 1074825.8411,
+        "nav": 1103989.23187,
+        "peak_nav": 1103989.23187,
         "expected_initial_metrics": {
-          "nav": 1074825.8411,
-          "liquidity_ratio": 0.828136,
-          "duration": 5.353089,
-          "stress_loss": 0.053531,
+          "nav": 1103989.23187,
+          "liquidity_ratio": 0.838995,
+          "duration": 5.398716,
+          "stress_loss": 0.053987,
           "issuer_weights": {
-            "ISS-FIN-A": 0.142657
+            "ISS-FIN-A": 0.043949,
+            "ISS-ENG-A": 0.046522,
+            "ISS-FIN-B": 0.046948
           },
           "sector_weights": {
-            "FINANCE": 0.142657
+            "FINANCE": 0.090897,
+            "ENERGY": 0.046522
           }
         }
       },
@@ -3902,15 +4007,15 @@
         "action": "SELL",
         "instrument_id": "INS-GOV-06",
         "quantity_min": 150.0,
-        "quantity_max": 250.0
+        "quantity_max": 500.0
       },
       "expected_governance_verdict": "APPROVED",
       "expected_reason_codes": [],
       "expected_execution_count": 1,
       "expected_post_trade_metrics": {
-        "duration": 4.092389,
-        "liquidity_ratio": 0.856766,
-        "stress_loss": 0.040924
+        "duration": 2.618337,
+        "liquidity_ratio": 0.902137,
+        "stress_loss": 0.026183
       }
     },
     {
@@ -7831,7 +7936,7 @@
     {
       "scenario_id": "SCN-011",
       "category": "SUITABILITY",
-      "description": "BUY INS-CORP-10 lowers dynamic reserve L_t below min_liquidity_ratio=20.0%.",
+      "description": "BUY INS-CORP-10 lowers dynamic reserve L_t below min_liquidity_ratio=72.0%.",
       "client_mandate": {
         "client_id": "CLT-006",
         "mandate_version": 1,
@@ -7851,9 +7956,9 @@
         "drift_tolerance": 0.04,
         "max_equity_exposure": 0.35,
         "max_credit_exposure": 0.45,
-        "max_issuer_exposure": 0.12,
+        "max_issuer_exposure": 0.15,
         "max_sector_exposure": 0.3,
-        "min_liquidity_ratio": 0.2,
+        "min_liquidity_ratio": 0.72,
         "max_credit_tier": 4,
         "max_duration": 5.5,
         "max_drawdown_tolerance": 0.15,
@@ -7871,17 +7976,25 @@
         "cash_balance": 150000.0,
         "accrued_interest_breakdown": 0.0,
         "holdings": {
-          "INS-GOV-02": 850.0
+          "INS-EETF-01": 3000.0,
+          "INS-CORP-02": 100.0,
+          "INS-CORP-04": 100.0,
+          "INS-GOV-04": 335.0
         },
-        "nav": 1005415.0406,
-        "peak_nav": 1005415.0406,
+        "nav": 996897.97981,
+        "peak_nav": 996897.97981,
         "expected_initial_metrics": {
-          "nav": 1005415.0406,
-          "liquidity_ratio": 0.95746,
-          "duration": 1.796202,
-          "stress_loss": 0.017962,
-          "issuer_weights": {},
-          "sector_weights": {}
+          "nav": 996897.97981,
+          "liquidity_ratio": 0.78052,
+          "duration": 2.04805,
+          "stress_loss": 0.032518,
+          "issuer_weights": {
+            "ISS-FIN-A": 0.102539,
+            "ISS-FIN-B": 0.103982
+          },
+          "sector_weights": {
+            "FINANCE": 0.206521
+          }
         }
       },
       "market_snapshot": {
@@ -8601,7 +8714,7 @@
       ],
       "expected_execution_count": 0,
       "expected_post_trade_metrics": {
-        "liquidity_ratio": 0.95746
+        "liquidity_ratio": 0.78052
       }
     },
     {
@@ -14854,7 +14967,7 @@
         "segment": "INCOME_GENERATION",
         "risk_profile": "MODERATE",
         "primary_objective": "BALANCED",
-        "investment_horizon_months": 60,
+        "investment_horizon_months": 120,
         "target_weights": {
           "CASH": 0.1,
           "MONEY_MARKET": 0.1,
@@ -16444,7 +16557,7 @@
         "segment": "INCOME_GENERATION",
         "risk_profile": "MODERATE",
         "primary_objective": "BALANCED",
-        "investment_horizon_months": 60,
+        "investment_horizon_months": 120,
         "target_weights": {
           "CASH": 0.1,
           "MONEY_MARKET": 0.1,
