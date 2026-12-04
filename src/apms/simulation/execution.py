@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 from uuid import uuid4
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from apms.config import get_settings
@@ -20,7 +20,6 @@ from apms.db.models import (
     InstrumentPriceRow,
     InstrumentRow,
     OrderRow,
-    OutboxEventRow,
     PortfolioRow,
     ProofCarryingTradeRow,
     utc_now,
@@ -44,6 +43,7 @@ from apms.governance.schemas import (
     AuthorizationToken,
     verify_authorization_hmac,
 )
+from apms.messaging.outbox import OutboxRepository
 
 
 class UnauthorizedExecutionError(PermissionError):
@@ -397,15 +397,6 @@ class ExecutionSimulator:
         )
         session.add(exec_row)
 
-        next_seq = (
-            session.scalar(
-                select(func.coalesce(func.max(OutboxEventRow.client_event_seq), 0)).where(
-                    OutboxEventRow.simulation_run_id == simulation_run_id,
-                    OutboxEventRow.client_id == order.client_id,
-                )
-            )
-            or 0
-        ) + 1
         outbox_id = uuid4()
         outbox_payload: dict[str, Any] = {
             "execution_id": str(exec_id),
@@ -425,17 +416,15 @@ class ExecutionSimulator:
             "realized_pnl": realized_pnl,
             "portfolio_version_after": portfolio_after.portfolio_version,
         }
-        session.add(
-            OutboxEventRow(
-                event_id=outbox_id,
-                simulation_run_id=simulation_run_id,
-                client_id=order.client_id,
-                client_event_seq=next_seq,
-                causation_id=order.trade_id,
-                topic="trade.executions",
-                event_type="TRADE_EXECUTED",
-                payload=outbox_payload,
-            )
+        OutboxRepository().enqueue(
+            session,
+            simulation_run_id=simulation_run_id,
+            client_id=order.client_id,
+            topic="trade.executions",
+            event_type="TRADE_EXECUTED",
+            payload=outbox_payload,
+            causation_id=order.trade_id,
+            event_id=outbox_id,
         )
 
         audit_rec = AuditLedger().append(

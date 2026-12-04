@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from apms.config import Settings, get_settings
@@ -16,7 +16,6 @@ from apms.data.repositories.market_repo import MarketRepository
 from apms.data.repositories.portfolio_repo import PortfolioRepository
 from apms.db.models import (
     ComplianceCheckRow,
-    OutboxEventRow,
     ProofCarryingTradeRow,
     utc_now,
 )
@@ -40,6 +39,7 @@ from apms.governance.schemas import (
     PolicyEvaluationRecord,
     ProofCarryingTrade,
 )
+from apms.messaging.outbox import OutboxRepository
 
 
 @dataclass(frozen=True)
@@ -320,15 +320,6 @@ class ComplianceEngine:
             "PENDING": "TRADE_PENDING",
         }
         ev_type = event_type_map[status]
-        next_seq = (
-            session.scalar(
-                select(func.coalesce(func.max(OutboxEventRow.client_event_seq), 0)).where(
-                    OutboxEventRow.simulation_run_id == simulation_run_id,
-                    OutboxEventRow.client_id == verdict_pct.client_id,
-                )
-            )
-            or 0
-        ) + 1
         outbox_payload: dict[str, Any] = {
             "pct_id": str(verdict_pct.pct_id),
             "trade_id": str(verdict_pct.trade_id),
@@ -337,17 +328,14 @@ class ComplianceEngine:
             "reason_codes": reason_codes,
             "authorization_token_id": str(token.token_id) if token is not None else None,
         }
-        session.add(
-            OutboxEventRow(
-                event_id=uuid4(),
-                simulation_run_id=simulation_run_id,
-                client_id=verdict_pct.client_id,
-                client_event_seq=next_seq,
-                causation_id=verdict_pct.trade_id,
-                topic="trade.decisions",
-                event_type=ev_type,
-                payload=outbox_payload,
-            )
+        OutboxRepository().enqueue(
+            session,
+            simulation_run_id=simulation_run_id,
+            client_id=verdict_pct.client_id,
+            topic="trade.decisions",
+            event_type=ev_type,
+            payload=outbox_payload,
+            causation_id=verdict_pct.trade_id,
         )
 
         AuditLedger().append(
