@@ -9,6 +9,7 @@ import sys
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import Engine, func, select
 
@@ -31,6 +32,8 @@ from apms.db.models import (
     SimulationRunRow,
 )
 from apms.db.session import create_db_engine, create_session_factory
+from apms.evaluation.metrics import compute_run_evaluation_metrics
+from apms.evaluation.scenarios import run_scenario_oracle_suite
 from apms.governance.audit_ledger import verify_audit_chain
 from apms.messaging.event_bus import EventBus, build_event_bus
 from apms.simulation.clock import SimulationClock
@@ -341,6 +344,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_sim.add_argument("--reset", action="store_true")
     p_sim.add_argument("--backend", choices=["memory", "kafka"], default=None)
 
+    p_eval = sub.add_parser("evaluate", help="Compute Track 1/2 evaluation metrics and optional 24-case oracle.")
+    p_eval.add_argument("--database-url", type=str, default=None)
+    p_eval.add_argument("--run-id", type=str, default=None)
+    p_eval.add_argument("--include-scenarios", action="store_true")
+    p_eval.add_argument("--report-dir", type=Path, default=None)
+
     return parser
 
 
@@ -388,6 +397,35 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         print(json.dumps(asdict(res), indent=2))
+        return 0
+
+    if args.command == "evaluate":
+        db_url = base_cfg.database_url if args.database_url is None else args.database_url
+        run_id = base_cfg.simulation_run_id if args.run_id is None else args.run_id
+        engine = create_db_engine(db_url)
+        try:
+            ensure_schema(engine)
+            sf = create_session_factory(engine)
+            with sf() as db:
+                metrics_rep = compute_run_evaluation_metrics(db, run_id=run_id, persist=True)
+                out_payload: dict[str, Any] = {"metrics": metrics_rep.model_dump(mode="json")}
+                if args.include_scenarios:
+                    oracle_rep = run_scenario_oracle_suite(
+                        db,
+                        run_id=f"{run_id}-ORACLE",
+                        settings=base_cfg,
+                        persist_results=True,
+                        report_dir=args.report_dir,
+                    )
+                    out_payload["oracle"] = {
+                        "passed_count": oracle_rep.passed_count,
+                        "total_scenarios": oracle_rep.total_scenarios,
+                        "pass_rate_pct": oracle_rep.pass_rate_pct,
+                    }
+                db.commit()
+            print(json.dumps(out_payload, indent=2))
+        finally:
+            engine.dispose()
         return 0
 
     return 1
