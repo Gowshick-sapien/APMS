@@ -10,6 +10,10 @@ from apms.messaging.event_bus import EventHandler
 from apms.messaging.schemas import EventEnvelope, TopicName
 
 
+def _serialize_utf8(value: str) -> bytes:
+    return value.encode("utf-8")
+
+
 class KafkaEventBus:
     """AIOKafkaProducer-backed EventBus partitioned by client_id with broker-ack guarantees."""
 
@@ -30,8 +34,8 @@ class KafkaEventBus:
                 bootstrap_servers=self._bootstrap_servers,
                 acks=self._acks,
                 enable_idempotence=(self._acks == "all"),
-                key_serializer=lambda key: key.encode("utf-8"),
-                value_serializer=lambda val: val.encode("utf-8"),
+                key_serializer=_serialize_utf8,
+                value_serializer=_serialize_utf8,
             )
             await self._producer.start()
 
