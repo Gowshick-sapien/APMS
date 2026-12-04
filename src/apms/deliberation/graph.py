@@ -496,7 +496,7 @@ class PCAPWorkflowRunner:
                 return "govern"
             return str(END)
 
-        graph = StateGraph(DeliberationState)
+        graph = StateGraph(cast(Any, DeliberationState))
         graph.add_node("propose", node_propose)
         graph.add_node("challenge", node_challenge)
         graph.add_node("respond", node_respond)
