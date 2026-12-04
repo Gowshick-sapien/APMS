@@ -15,9 +15,13 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from apms.config import Settings
 from apms.db.models import (
+    AdjudicationRow,
     Base,
+    ClaimAssessmentRow,
     ClientMandateRow,
     ClientRow,
+    DeliberationRow,
+    EvidenceRecordRow,
     ExecutionRow,
     HoldingRow,
     InstrumentPriceRow,
@@ -28,6 +32,7 @@ from apms.db.models import (
     OutboxEventRow,
     PortfolioDailySnapshotRow,
     PortfolioRow,
+    ProposalRow,
 )
 from apms.db.session import create_db_engine, create_session_factory
 from apms.financial.schemas import Instrument, MarketEvent, RegimeType
@@ -624,6 +629,32 @@ async def test_mini_20_session_5_client_end_to_end_simulation(tmp_path: Path) ->
         exec_count = db.scalar(select(func.count()).select_from(ExecutionRow))
         assert exec_count is not None and exec_count == summary.total_executed_trades
         assert verify_audit_chain(db, "SIM-D214-MINI") is True
+
+        # Verify Stage 3.0 full PCAP trace persistence across all tables.
+        delib_count = db.scalar(select(func.count()).select_from(DeliberationRow))
+        prop_count = db.scalar(select(func.count()).select_from(ProposalRow))
+        adj_rows = db.scalars(select(AdjudicationRow)).all()
+        ev_count = db.scalar(select(func.count()).select_from(EvidenceRecordRow))
+        claim_count = db.scalar(select(func.count()).select_from(ClaimAssessmentRow))
+        assert delib_count is not None and delib_count > 0
+        assert prop_count is not None and prop_count >= delib_count
+        assert len(adj_rows) == delib_count
+        assert all("counterfactual_v1" in r.payload for r in adj_rows)
+        assert ev_count is not None and ev_count > 0
+        assert claim_count is not None and claim_count > 0
+
+        # Verify DatabaseMarketFeed reads back synced session snapshots & downgrade flags identically.
+        from apms.simulation.events import PreMarketEventDelta
+        from apms.simulation.market import DatabaseMarketFeed
+
+        db_feed = DatabaseMarketFeed()
+        tick0 = db_feed.load_baseline(db)
+        assert tick0.instruments["INS-CORP-01"].credit_tier == 3
+        tick8 = db_feed.advance_session(
+            db, sim_session=8, sim_date="2025-01-13", event_delta=PreMarketEventDelta(sim_session=8)
+        )
+        assert tick8.instruments["INS-CORP-01"].credit_tier == 5
+        assert tick8.instruments["INS-CORP-01"].credit_rating == "BB"
 
     assert len(bus.published_events()) > 0
 
