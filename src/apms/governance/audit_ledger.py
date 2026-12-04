@@ -7,13 +7,14 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import event, insert, select
 from sqlalchemy.orm import Session
 
 from apms.db.models import AuditLedgerRow, utc_now
 from apms.governance.schemas import AuditLedgerRecord, compute_audit_record_hash
 
 GENESIS_AUDIT_HASH = "0" * 64
+_INSERT_AUDIT_STMT = insert(AuditLedgerRow)
 
 
 @dataclass(frozen=True)
@@ -68,19 +69,32 @@ class AuditLedger:
         payload: Mapping[str, Any],
         client_id: str | None = None,
         event_id: UUID | None = None,
+        flush: bool = True,
     ) -> AuditLedgerRecord:
         """Append a single tamper-evident record chained to the previous run record_hash."""
-        last_stmt = (
-            select(AuditLedgerRow)
-            .where(AuditLedgerRow.simulation_run_id == simulation_run_id)
-            .order_by(AuditLedgerRow.sequence_no.desc())
-            .limit(1)
-        )
-        if _is_postgresql(session):
-            last_stmt = last_stmt.with_for_update()
+        if not session.info.get("_audit_hooks_installed"):
+            session.info["_audit_hooks_installed"] = True
+            event.listen(session, "after_commit", lambda s: s.info.pop("_audit_head_hashes", None))
+            event.listen(session, "after_rollback", lambda s: s.info.pop("_audit_head_hashes", None))
 
-        last_row = session.scalar(last_stmt)
-        prev_hash = last_row.record_hash if last_row is not None else GENESIS_AUDIT_HASH
+        head_cache: dict[str, tuple[str, int]] = session.info.setdefault("_audit_head_hashes", {})
+        if simulation_run_id in head_cache:
+            prev_hash, prev_seq = head_cache[simulation_run_id]
+        else:
+            last_stmt = (
+                select(AuditLedgerRow)
+                .where(AuditLedgerRow.simulation_run_id == simulation_run_id)
+                .order_by(AuditLedgerRow.sequence_no.desc())
+                .limit(1)
+            )
+            if _is_postgresql(session):
+                last_stmt = last_stmt.with_for_update()
+
+            last_row = session.scalar(last_stmt)
+            if last_row is not None:
+                prev_hash, prev_seq = last_row.record_hash, int(last_row.sequence_no)
+            else:
+                prev_hash, prev_seq = GENESIS_AUDIT_HASH, 0
 
         canonical_payload: dict[str, Any] = {
             **dict(payload),
@@ -94,6 +108,39 @@ class AuditLedger:
         rec_hash = compute_audit_record_hash(prev_hash, canonical_payload)
         resolved_event_id = uuid4() if event_id is None else event_id
         created_ts = utc_now()
+
+        head_cache[simulation_run_id] = (rec_hash, prev_seq + 1)
+        if not flush:
+            session.connection().execute(
+                _INSERT_AUDIT_STMT,
+                {
+                    "event_id": resolved_event_id,
+                    "simulation_run_id": simulation_run_id,
+                    "sim_session": sim_session,
+                    "sim_date": sim_date,
+                    "client_id": client_id,
+                    "actor": actor,
+                    "event_type": event_type,
+                    "event_payload": canonical_payload,
+                    "prev_hash": prev_hash,
+                    "record_hash": rec_hash,
+                    "created_utc": created_ts,
+                },
+            )
+            return AuditLedgerRecord(
+                sequence_no=max(1, prev_seq + 1),
+                event_id=resolved_event_id,
+                simulation_run_id=simulation_run_id,
+                sim_session=sim_session,
+                sim_date=sim_date,
+                client_id=client_id,
+                actor=actor,
+                event_type=event_type,
+                event_payload=canonical_payload,
+                prev_hash=prev_hash,
+                record_hash=rec_hash,
+                created_utc=created_ts,
+            )
 
         row = AuditLedgerRow(
             event_id=resolved_event_id,

@@ -245,9 +245,9 @@ class RiskEngine:
             weights /= np.sum(weights)
 
             emp_daily_mu = weights @ return_history
-            emp_ann_mu = emp_daily_mu * TRADING_SESSIONS_PER_YEAR
+            emp_ann_mu = np.clip(emp_daily_mu * TRADING_SESSIONS_PER_YEAR, -0.10, 0.15)
             history_blend = min(1.0, t_len / 60.0)
-            mu_ann = (1.0 - 0.5 * history_blend) * prior_mu + (0.5 * history_blend) * emp_ann_mu
+            mu_ann = (1.0 - 0.05 * history_blend) * prior_mu + (0.05 * history_blend) * emp_ann_mu
 
             centered = return_history - emp_daily_mu[None, :]
             weighted_centered = centered * weights[:, None]

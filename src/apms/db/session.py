@@ -27,6 +27,10 @@ def create_db_engine(database_url: str | None = None, *, echo: bool = False) -> 
         def _set_sqlite_pragma(dbapi_conn: Any, _connection_record: Any) -> None:
             cursor = dbapi_conn.cursor()
             cursor.execute("PRAGMA foreign_keys=ON")
+            if ":memory:" not in url:
+                cursor.execute("PRAGMA synchronous=NORMAL")
+                cursor.execute("PRAGMA temp_store=MEMORY")
+                cursor.execute("PRAGMA cache_size=-65536")
             cursor.close()
 
     return engine

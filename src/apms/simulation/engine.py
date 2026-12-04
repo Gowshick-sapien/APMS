@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 from uuid import uuid4
 
 import numpy as np
-from sqlalchemy import select
+from sqlalchemy import bindparam, func, insert, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from apms.agents.orchestrator import ClientOrchestrationOutcome, ClientOrchestrator
@@ -14,6 +15,7 @@ from apms.config import Settings, get_settings
 from apms.data.repositories.client_repo import ClientRepository
 from apms.data.repositories.portfolio_repo import PortfolioRepository
 from apms.db.models import (
+    ClientMandateRow,
     InstrumentPriceRow,
     InstrumentRow,
     MarketSnapshotRow,
@@ -29,6 +31,8 @@ from apms.financial.portfolio import PortfolioValuationMetrics, PortfolioValuato
 from apms.financial.pricing import CorporateActionProcessor
 from apms.financial.risk import RiskEngine
 from apms.financial.schemas import (
+    ClientMandate,
+    ClientProfile,
     Order,
     PortfolioState,
     RegimeType,
@@ -40,6 +44,24 @@ from apms.simulation.clock import SimulationClock
 from apms.simulation.events import DiscreteEventDispatcher, PreMarketEventDelta
 from apms.simulation.execution import ExecutionSimulator
 from apms.simulation.market import MarketDataFeed, MarketTickData
+
+_INSERT_SNAPSHOT_STMT = insert(PortfolioDailySnapshotRow)
+_UPD_PORTFOLIO_TICK_STMT = (
+    update(PortfolioRow)
+    .where(PortfolioRow.client_id == bindparam("b_client_id"))
+    .values(
+        sim_session=bindparam("sim_session"),
+        cash_balance=bindparam("cash_balance"),
+        accrued_interest_breakdown=bindparam("accrued_interest_breakdown"),
+        nav=bindparam("nav"),
+        peak_nav=bindparam("peak_nav"),
+        hhi=bindparam("hhi"),
+        duration=bindparam("duration"),
+        liquidity_ratio=bindparam("liquidity_ratio"),
+        rolling_drawdown=bindparam("rolling_drawdown"),
+    )
+)
+_SEL_PORT_VERSION_SUM_STMT = select(func.coalesce(func.sum(PortfolioRow.portfolio_version), 0))
 
 
 @dataclass(frozen=True)
@@ -197,7 +219,7 @@ class SimulationEngine:
         )
         self._audit = AuditLedger()
         self._outbox_repo = OutboxRepository()
-        self._relay = OutboxRelay(session_factory=session_factory, event_bus=self._bus)
+        self._relay = OutboxRelay(session_factory=session_factory, event_bus=self._bus, batch_size=500)
 
         # Cross-session ephemeral analytical caches keyed purely inside engine run lifetime.
         self._prev_regime: RegimeType | None = None
@@ -206,7 +228,16 @@ class SimulationEngine:
         self._settled_default_or_maturity: set[str] = set()
         self._return_history: list[list[float]] = []
         self._last_review_session: dict[str, int] = {}
+        self._settled_hold_weights: dict[str, tuple[int, int, str, dict[str, float]]] = {}
         self._last_instrument_flags: dict[str, tuple[str | None, int | None, bool, bool]] = {}
+        self._outbox_may_have_pending: bool = True
+        self._cached_clients: dict[str, ClientProfile] | None = None
+        self._cached_mandates: dict[str, ClientMandate] | None = None
+        self._mandate_change_sessions: set[int] = set()
+        self._cached_portfolios: list[PortfolioState] | None = None
+        self._cached_port_ver_sum: int = -1
+        self._outbox_seq_cache: dict[tuple[str, str], int] = {}
+        self._audit_head_cache: dict[str, tuple[str, int]] = {}
 
     async def step_session(self, *, simulation_run_id: str) -> SessionStepSummary:
         """Execute one complete session t in strict 1..14 step order."""
@@ -221,6 +252,10 @@ class SimulationEngine:
         max_nav_err = 0.0
 
         with self._session_factory() as db:
+            if self._outbox_seq_cache:
+                db.info["_outbox_seqs"] = dict(self._outbox_seq_cache)
+            if self._audit_head_cache:
+                db.info["_audit_head_hashes"] = dict(self._audit_head_cache)
             # Ensure baseline session-0 previous prices & coupon anchor dates exist on first step.
             if not self._prev_dirty_prices:
                 base_tick = self._market_feed.load_baseline(db)
@@ -234,8 +269,17 @@ class SimulationEngine:
                     self._last_coupon_dates[iid] = self._clock.date_for(0)
 
             # Step 2: Load committed portfolio states & clients from session t-1.
-            clients = {c.client_id: c for c in self._client_repo.list_clients(db)}
-            portfolios = self._portfolio_repo.list_all_portfolios(db)
+            if self._cached_clients is None:
+                self._cached_clients = {c.client_id: c for c in self._client_repo.list_clients(db)}
+            clients = self._cached_clients
+            if self._cached_portfolios is not None:
+                db_ver_sum = int(db.connection().scalar(_SEL_PORT_VERSION_SUM_STMT) or 0)
+                if db_ver_sum == self._cached_port_ver_sum:
+                    portfolios = self._cached_portfolios
+                else:
+                    portfolios = self._portfolio_repo.list_all_portfolios(db)
+            else:
+                portfolios = self._portfolio_repo.list_all_portfolios(db)
 
             # Step 3: Collect pre-market discrete events for session t.
             delta = self._events.build_session_delta(sim_session)
@@ -248,6 +292,7 @@ class SimulationEngine:
                         topic="market.events",
                         event_type="MARKET_EVENT_OCCURRED",
                         payload=ev.model_dump(mode="json"),
+                        core_insert=True,
                     )
 
             # Steps 4-5: Advance macro/quotes & sync DB market tables for ComplianceEngine.
@@ -340,6 +385,7 @@ class SimulationEngine:
                                 "total_cash_credit": settlement.total_cash_credit,
                                 "realized_pnl": settlement.realized_pnl,
                             },
+                            core_insert=True,
                         )
                         self._audit.append(
                             db,
@@ -355,6 +401,7 @@ class SimulationEngine:
                                 "total_cash_credit": settlement.total_cash_credit,
                                 "realized_pnl": settlement.realized_pnl,
                             },
+                            flush=False,
                         )
                         if settlement.action_type in {"MATURITY", "DEFAULT_RECOVERY"}:
                             # Persist version bump when holdings change on corporate action termination.
@@ -387,8 +434,13 @@ class SimulationEngine:
                 ):
                     self._settled_default_or_maturity.add(iid)
 
-            # Step 7: Resolve active versioned mandates on session t in a single query.
-            mandates = self._client_repo.list_active_mandates_for_session(db, sim_session)
+            # Step 7: Resolve active versioned mandates on session t (cached between mandate transitions).
+            if self._cached_mandates is None:
+                self._mandate_change_sessions = set(db.scalars(select(ClientMandateRow.effective_from_session)).all())
+                self._cached_mandates = self._client_repo.list_active_mandates_for_session(db, sim_session)
+            elif sim_session in self._mandate_change_sessions or delta.mandate_update_clients:
+                self._cached_mandates = self._client_repo.list_active_mandates_for_session(db, sim_session)
+            mandates = self._cached_mandates
             for cid in delta.mandate_update_clients:
                 if cid in mandates:
                     self._audit.append(
@@ -400,6 +452,7 @@ class SimulationEngine:
                         actor="simulation_engine",
                         event_type="MANDATE_VERSION_UPDATED",
                         payload={"mandate_version": mandates[cid].mandate_version},
+                        flush=False,
                     )
 
             # Steps 8-9: Vectorized batch revaluation across all accounts & per-tick global covariance.
@@ -412,7 +465,7 @@ class SimulationEngine:
             # Reconcile universal return identity against session t-1 before trades.
             coupon_map = {iid: q.coupon_cash_paid for iid, q in quotes.items()}
             prin_map = {iid: q.principal_or_recovery_paid for iid, q in quotes.items()}
-            portfolio_rows_by_cid = {row.client_id: row for row in db.scalars(select(PortfolioRow)).all()}
+            portfolio_updates: list[dict[str, Any]] = []
             for pre_st, post_st, m in zip(portfolios, refreshed_states, tick_metrics, strict=True):
                 assert_universal_return_reconciliation(
                     nav_before=pre_st.nav,
@@ -424,19 +477,24 @@ class SimulationEngine:
                     nav_after_actions=post_st.nav,
                     tolerance=1e-2,
                 )
-                # Keep DB PortfolioRow cash/nav/peak_nav/metrics in lock-step before ComplianceEngine reads DB.
-                p_row = portfolio_rows_by_cid.get(post_st.client_id)
-                if p_row is not None:
-                    p_row.sim_session = sim_session
-                    p_row.cash_balance = post_st.cash_balance
-                    p_row.accrued_interest_breakdown = post_st.accrued_interest_breakdown
-                    p_row.nav = post_st.nav
-                    p_row.peak_nav = post_st.peak_nav
-                    p_row.hhi = m.hhi
-                    p_row.duration = m.duration
-                    p_row.liquidity_ratio = m.liquidity_ratio
-                    p_row.rolling_drawdown = m.rolling_drawdown
-            db.flush()
+                portfolio_updates.append(
+                    {
+                        "b_client_id": post_st.client_id,
+                        "sim_session": sim_session,
+                        "cash_balance": post_st.cash_balance,
+                        "accrued_interest_breakdown": post_st.accrued_interest_breakdown,
+                        "nav": post_st.nav,
+                        "peak_nav": post_st.peak_nav,
+                        "hhi": m.hhi,
+                        "duration": m.duration,
+                        "liquidity_ratio": m.liquidity_ratio,
+                        "rolling_drawdown": m.rolling_drawdown,
+                    }
+                )
+            if portfolio_updates:
+                db.connection().execute(_UPD_PORTFOLIO_TICK_STMT, portfolio_updates)
+                if corp_actions > 0:
+                    db.expire_all()
 
             tick_risk = self._risk_engine.get_tick_market_risk(
                 sim_session,
@@ -455,6 +513,17 @@ class SimulationEngine:
 
             for state, m in zip(refreshed_states, tick_metrics, strict=True):
                 cid = state.client_id
+                hold_entry = self._settled_hold_weights.get(cid)
+                active_hold_weights: dict[str, float] | None = None
+                if hold_entry is not None and cid not in delta.mandate_update_clients and cid not in cashflow_clients:
+                    hp_ver, hm_ver, h_regime, h_weights = hold_entry
+                    if (
+                        hp_ver == state.portfolio_version
+                        and hm_ver == mandates[cid].mandate_version
+                        and h_regime == tick.snapshot.regime
+                    ):
+                        active_hold_weights = h_weights
+
                 outcome: ClientOrchestrationOutcome = self._orchestrator.run_for_client(
                     simulation_run_id=simulation_run_id,
                     simulation_date=sim_date,
@@ -470,9 +539,10 @@ class SimulationEngine:
                     rolling_asset_vol=rolling_vol_map,
                     last_review_session=self._last_review_session.get(cid, 0),
                     cashflow_credited=cid in cashflow_clients,
+                    settled_hold_weights=active_hold_weights,
                     market_risk=tick_risk,
                     db_session=db,
-                    log_calm_heartbeat=True,
+                    log_calm_heartbeat=False,
                 )
 
                 if outcome.deliberation_level == 0:
@@ -494,10 +564,22 @@ class SimulationEngine:
                         "deliberation_level": outcome.deliberation_level,
                         "trigger_codes": outcome.trigger_codes,
                     },
+                    core_insert=True,
                 )
 
                 fstate = outcome.final_state
                 if fstate is not None:
+                    adj_res = fstate.get("adjudication")
+                    if adj_res is not None and adj_res.outcome == "HOLD":
+                        self._settled_hold_weights[cid] = (
+                            state.portfolio_version,
+                            mandates[cid].mandate_version,
+                            tick.snapshot.regime,
+                            dict(m.asset_class_weights),
+                        )
+                    else:
+                        self._settled_hold_weights.pop(cid, None)
+
                     pct = fstate.get("proof_carrying_trade")
                     token = fstate.get("authorization_token")
                     c_status = fstate.get("compliance_status", "PENDING")
@@ -532,37 +614,68 @@ class SimulationEngine:
                         continue
 
                     if c_status in {"REJECTED", "DEFERRED", "REQUIRES_REVISION"} or (
-                        fstate.get("adjudication") is not None and fstate["adjudication"].outcome in {"REJECT", "DEFER"}  # type: ignore[union-attr]
+                        adj_res is not None and adj_res.outcome in {"REJECT", "DEFER"}
                     ):
                         rejected_or_deferred += 1
 
                 final_states.append(state)
                 final_metrics.append(m)
 
+            if calm_clients:
+                self._audit.append(
+                    db,
+                    simulation_run_id=simulation_run_id,
+                    sim_session=sim_session,
+                    sim_date=sim_date,
+                    client_id=None,
+                    actor="simulation_engine",
+                    event_type="MONITORING_HEARTBEAT",
+                    payload={
+                        "deliberation_level": 0,
+                        "calm_count": len(calm_clients),
+                        "calm_clients": calm_clients,
+                    },
+                    flush=False,
+                )
+
             # Step 14: Assert conservation, persist PortfolioDailySnapshotRows, and commit.
+            snapshot_payloads: list[dict[str, Any]] = []
             for st_final, m_final in zip(final_states, final_metrics, strict=True):
                 expected_nav = assert_portfolio_conservation(st_final, dirty_prices)
                 max_nav_err = max(max_nav_err, abs(st_final.nav - expected_nav))
-                db.add(
-                    PortfolioDailySnapshotRow(
-                        simulation_run_id=simulation_run_id,
-                        client_id=st_final.client_id,
-                        sim_session=sim_session,
-                        portfolio_version=st_final.portfolio_version,
-                        cash_balance=st_final.cash_balance,
-                        nav=m_final.nav,
-                        hhi=m_final.hhi,
-                        duration=m_final.duration,
-                        liquidity_ratio=m_final.liquidity_ratio,
-                        rolling_drawdown=m_final.rolling_drawdown,
-                        asset_class_weights=m_final.asset_class_weights,
-                    )
+                snapshot_payloads.append(
+                    {
+                        "simulation_run_id": simulation_run_id,
+                        "client_id": st_final.client_id,
+                        "sim_session": sim_session,
+                        "portfolio_version": st_final.portfolio_version,
+                        "cash_balance": st_final.cash_balance,
+                        "nav": m_final.nav,
+                        "hhi": m_final.hhi,
+                        "duration": m_final.duration,
+                        "liquidity_ratio": m_final.liquidity_ratio,
+                        "rolling_drawdown": m_final.rolling_drawdown,
+                        "asset_class_weights": m_final.asset_class_weights,
+                    }
                 )
+            if snapshot_payloads:
+                db.connection().execute(_INSERT_SNAPSHOT_STMT, snapshot_payloads)
 
+            committed_seqs = dict(db.info.get("_outbox_seqs", {}))
+            committed_hashes = dict(db.info.get("_audit_head_hashes", {}))
             db.commit()
+            self._cached_portfolios = final_states
+            self._cached_port_ver_sum = sum(st.portfolio_version for st in final_states)
+            self._outbox_seq_cache = committed_seqs
+            self._audit_head_cache = committed_hashes
 
-        # Flush committed outbox rows asynchronously via configured EventBus.
-        flush_res = await self._relay.flush_until_drained(simulation_run_id=simulation_run_id)
+        # Flush committed outbox rows asynchronously via configured EventBus when needed.
+        if delta.events or corp_actions > 0 or triggered_clients or self._outbox_may_have_pending:
+            flush_res = await self._relay.flush_until_drained(simulation_run_id=simulation_run_id)
+            outbox_published = flush_res.published
+            self._outbox_may_have_pending = flush_res.failed > 0
+        else:
+            outbox_published = 0
 
         self._prev_regime = tick.snapshot.regime
         self._prev_dirty_prices = dirty_prices
@@ -577,7 +690,7 @@ class SimulationEngine:
             rejected_or_deferred_trades=rejected_or_deferred,
             corporate_actions_settled=corp_actions,
             max_nav_conservation_error=max_nav_err,
-            outbox_published=flush_res.published,
+            outbox_published=outbox_published,
         )
 
     async def run(

@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from contextvars import ContextVar
+from dataclasses import dataclass, field
 from typing import Any, Literal, cast
 from uuid import UUID, uuid4
 
 from langgraph.graph import END, START, StateGraph
-from sqlalchemy import select
+from sqlalchemy import insert
 from sqlalchemy.orm import Session
 
 from apms.agents.adjudicator import DecisionAdjudicatorAgent
@@ -73,6 +74,31 @@ class PCAPRunContext:
     market_risk: TickMarketRiskSnapshot | None = None
     db_session: Session | None = None
     market_assessment: MarketAssessment | None = None
+
+
+@dataclass
+class _ActiveGraphInvocation:
+    """Per-invocation isolated state bound cleanly via ContextVar across compiled graph nodes."""
+
+    run_context: PCAPRunContext
+    delib_id: UUID
+    simulation_date: str
+    registry: EvidenceRegistry
+    mandate_ctx: MandateContext
+    market_assessment: MarketAssessment
+    cf_by_version: dict[int, CounterfactualResult] = field(default_factory=dict)
+    deliberation_persisted: bool = False
+
+
+_ACTIVE_INVOCATION: ContextVar[_ActiveGraphInvocation | None] = ContextVar("apms_active_pcap_invocation", default=None)
+
+_INSERT_DELIB_STMT = insert(DeliberationRow)
+_INSERT_PROP_STMT = insert(ProposalRow)
+_INSERT_CHAL_STMT = insert(ChallengeRow)
+_INSERT_RESP_STMT = insert(ChallengeResponseRow)
+_INSERT_EV_STMT = insert(EvidenceRecordRow)
+_INSERT_CLAIM_STMT = insert(ClaimAssessmentRow)
+_INSERT_ADJ_STMT = insert(AdjudicationRow)
 
 
 def _has_pre_deliberation_hard_breach(
@@ -147,116 +173,69 @@ class PCAPWorkflowRunner:
         self._risk_suitability = RiskSuitabilityAnalyst() if risk_suitability is None else risk_suitability
         self._adjudicator = DecisionAdjudicatorAgent() if adjudicator is None else adjudicator
         self._compliance = ComplianceEngine(settings=self._settings) if compliance_engine is None else compliance_engine
+        self._compiled = self._build_compiled_graph()
+        self._assessment_json_cache: dict[tuple[str, tuple[str, ...]], dict[str, Any]] = {}
 
-    def run(
-        self,
-        *,
-        simulation_run_id: str,
-        simulation_date: str,
-        deliberation_level: Literal[1, 2],
-        trigger_codes: Sequence[str],
-        drawdown_defense_active: bool,
-        run_context: PCAPRunContext,
-    ) -> DeliberationState:
-        """Execute a strictly isolated, bounded PCAP workflow graph for one client."""
-        delib_id = uuid4()
-        registry = EvidenceRegistry()
+    @staticmethod
+    def _ctx() -> _ActiveGraphInvocation:
+        inv = _ACTIVE_INVOCATION.get()
+        if inv is None:
+            raise RuntimeError("PCAPWorkflowRunner compiled graph invoked outside active run context.")
+        return inv
 
-        # Register grounded market, event, and portfolio evidence entries upfront.
-        registry.register(
-            evidence_id=run_context.snapshot.snapshot_id,
-            source_type="MARKET_SNAPSHOT",
-            reference_timestamp=simulation_date,
-            freshness_age_sessions=0,
-            metrics={
-                "policy_rate_pct": run_context.snapshot.policy_rate_pct,
-                "yield_10y_pct": run_context.snapshot.yield_10y_pct,
-                "market_stress_index": run_context.snapshot.market_stress_index,
-                "regime": run_context.snapshot.regime,
-            },
-        )
-        for ev in run_context.events:
-            registry.register(
-                evidence_id=ev.event_id,
-                source_type="MARKET_EVENT",
-                reference_timestamp=simulation_date,
-                freshness_age_sessions=0,
-                metrics={"event_type": ev.event_type, "target_id": ev.target_id, "severity": ev.severity},
-            )
-
-        mandate_ctx: MandateContext = self._client_agent.resolve_mandate_context(
-            client=run_context.client,
-            mandate=run_context.mandate,
-            portfolio=run_context.portfolio,
-            sim_session=run_context.snapshot.sim_session,
-            recent_events=list(run_context.events),
-            drawdown_warning_ratio=self._settings.drawdown_warning_ratio,
-        )
-        market_assessment: MarketAssessment = (
-            self._market_analyst.assess_market(
-                snapshot=run_context.snapshot,
-                instruments=run_context.instruments,
-                quotes=run_context.quotes,
-                events=run_context.events,
-            )
-            if run_context.market_assessment is None
-            else run_context.market_assessment
-        )
-
-        # Build isolated graph with closures over per-run immutable context (zero shared state).
-        cf_by_version: dict[int, CounterfactualResult] = {}
-
+    def _build_compiled_graph(self) -> Any:
         def node_propose(state: DeliberationState) -> dict[str, Any]:
+            inv = self._ctx()
+            rc = inv.run_context
             v1 = self._pm.propose(
-                mandate_context=mandate_ctx,
-                portfolio=run_context.portfolio,
-                snapshot=run_context.snapshot,
-                instruments=run_context.instruments,
-                quotes=run_context.quotes,
-                market_assessment=market_assessment,
+                mandate_context=inv.mandate_ctx,
+                portfolio=rc.portfolio,
+                snapshot=rc.snapshot,
+                instruments=rc.instruments,
+                quotes=rc.quotes,
+                market_assessment=inv.market_assessment,
                 trigger_codes=state["trigger_codes"],
-                market_risk=run_context.market_risk,
+                market_risk=rc.market_risk,
                 drawdown_defense_active=state["drawdown_defense_active"],
             )
-            # Register referenced quote staleness evidence if quote exists.
-            if v1.instrument_id and v1.instrument_id in run_context.quotes:
-                q = run_context.quotes[v1.instrument_id]
-                q_ev_id = f"QUOTE-{v1.instrument_id}-S{run_context.snapshot.sim_session}"
-                registry.register(
+            if v1.instrument_id and v1.instrument_id in rc.quotes:
+                q = rc.quotes[v1.instrument_id]
+                q_ev_id = f"QUOTE-{v1.instrument_id}-S{rc.snapshot.sim_session}"
+                inv.registry.register(
                     evidence_id=q_ev_id,
                     source_type="MARKET_SNAPSHOT",
-                    reference_timestamp=simulation_date,
+                    reference_timestamp=inv.simulation_date,
                     freshness_age_sessions=q.quote_age_sessions,
                     metrics={"dirty_price": q.dirty_price, "is_stale": q.is_stale, "is_tradable": q.is_tradable},
                 )
 
             cf_list = list(state["counterfactual_results"])
             v1_action = v1.action
-            if v1_action != "HOLD" and v1.instrument_id and v1.instrument_id in run_context.quotes:
+            if v1_action != "HOLD" and v1.instrument_id and v1.instrument_id in rc.quotes:
                 cf1 = CounterfactualEvaluator.evaluate(
-                    run_context.portfolio,
+                    rc.portfolio,
                     v1_action,
                     v1.instrument_id,
                     v1.quantity,
-                    run_context.instruments,
-                    run_context.quotes,
-                    market_snapshot_id=run_context.snapshot.snapshot_id,
+                    rc.instruments,
+                    rc.quotes,
+                    market_snapshot_id=rc.snapshot.snapshot_id,
                 )
-                cf_by_version[v1.version] = cf1
+                inv.cf_by_version[v1.version] = cf1
                 cf_list.append(cf1.model_dump(mode="json"))
 
             hard_breach, breach_reasons = _has_pre_deliberation_hard_breach(
                 v1,
-                run_context.mandate,
-                run_context.portfolio,
-                run_context.instruments,
-                run_context.quotes,
-                run_context.snapshot,
+                rc.mandate,
+                rc.portfolio,
+                rc.instruments,
+                rc.quotes,
+                rc.snapshot,
             )
             return {
                 "proposal": v1,
                 "proposal_history": [v1],
-                "evidence": list(registry.all_records().values()),
+                "evidence": list(inv.registry.all_records().values()),
                 "counterfactual_results": cf_list,
                 "pre_deliberation_hard_breach": hard_breach,
                 "reason_codes": [*state["reason_codes"], *breach_reasons],
@@ -264,25 +243,36 @@ class PCAPWorkflowRunner:
             }
 
         def node_challenge(state: DeliberationState) -> dict[str, Any]:
+            inv = self._ctx()
+            rc = inv.run_context
             current = state["proposal"]
             assert current is not None
             new_challenges, cf_ch = self._challenger.review(
                 proposal=current,
-                mandate_context=mandate_ctx,
-                portfolio=run_context.portfolio,
-                snapshot=run_context.snapshot,
-                instruments=run_context.instruments,
-                quotes=run_context.quotes,
-                market_assessment=market_assessment,
+                mandate_context=inv.mandate_ctx,
+                portfolio=rc.portfolio,
+                snapshot=rc.snapshot,
+                instruments=rc.instruments,
+                quotes=rc.quotes,
+                market_assessment=inv.market_assessment,
             )
             cf_list = list(state["counterfactual_results"])
-            if cf_ch is not None and current.version not in cf_by_version:
-                cf_by_version[current.version] = cf_ch
+            if cf_ch is not None and current.version not in inv.cf_by_version:
+                inv.cf_by_version[current.version] = cf_ch
                 cf_list.append(cf_ch.model_dump(mode="json"))
 
-            # In second cycle of Level 2, merge responses' resolved context cleanly while keeping bounded cycle_count.
+            if state["cycle_count"] >= 1:
+                fatal_v2 = [
+                    ch
+                    for ch in new_challenges
+                    if ch.severity == "CRITICAL" or ch.recommended_action in {"DEFER", "REJECT", "HOLD"}
+                ]
+                merged_challenges = [*state["challenges"], *fatal_v2]
+            else:
+                merged_challenges = list(new_challenges)
+
             return {
-                "challenges": list(new_challenges),
+                "challenges": merged_challenges,
                 "counterfactual_results": cf_list,
                 "cycle_count": state["cycle_count"] + 1,
                 "probe_count": state["probe_count"] + 1,
@@ -290,16 +280,18 @@ class PCAPWorkflowRunner:
             }
 
         def node_respond(state: DeliberationState) -> dict[str, Any]:
+            inv = self._ctx()
+            rc = inv.run_context
             current = state["proposal"]
             assert current is not None
             responses, revised = self._pm.respond(
                 proposal=current,
                 challenges=state["challenges"],
-                mandate_context=mandate_ctx,
-                portfolio=run_context.portfolio,
-                snapshot=run_context.snapshot,
-                instruments=run_context.instruments,
-                quotes=run_context.quotes,
+                mandate_context=inv.mandate_ctx,
+                portfolio=rc.portfolio,
+                snapshot=rc.snapshot,
+                instruments=rc.instruments,
+                quotes=rc.quotes,
             )
             history = list(state["proposal_history"])
             cf_list = list(state["counterfactual_results"])
@@ -307,17 +299,17 @@ class PCAPWorkflowRunner:
             if revised is not None:
                 active_prop = revised
                 history.append(revised)
-                if revised.action != "HOLD" and revised.instrument_id and revised.instrument_id in run_context.quotes:
+                if revised.action != "HOLD" and revised.instrument_id and revised.instrument_id in rc.quotes:
                     cf_rev = CounterfactualEvaluator.evaluate(
-                        run_context.portfolio,
+                        rc.portfolio,
                         revised.action,
                         revised.instrument_id,
                         revised.quantity,
-                        run_context.instruments,
-                        run_context.quotes,
-                        market_snapshot_id=run_context.snapshot.snapshot_id,
+                        rc.instruments,
+                        rc.quotes,
+                        market_snapshot_id=rc.snapshot.snapshot_id,
                     )
-                    cf_by_version[revised.version] = cf_rev
+                    inv.cf_by_version[revised.version] = cf_rev
                     cf_list.append(cf_rev.model_dump(mode="json"))
 
             return {
@@ -330,24 +322,26 @@ class PCAPWorkflowRunner:
             }
 
         def node_suitability_probe(state: DeliberationState) -> dict[str, Any]:
+            inv = self._ctx()
+            rc = inv.run_context
             active = state["proposal"]
             assert active is not None
-            cf_active = cf_by_version.get(active.version)
+            cf_active = inv.cf_by_version.get(active.version)
             if cf_active is None:
                 cf_active = CounterfactualEvaluator.evaluate_static_portfolio(
-                    run_context.portfolio,
-                    run_context.instruments,
-                    run_context.quotes,
-                    market_snapshot_id=run_context.snapshot.snapshot_id,
+                    rc.portfolio,
+                    rc.instruments,
+                    rc.quotes,
+                    market_snapshot_id=rc.snapshot.snapshot_id,
                 )
             rep = self._risk_suitability.evaluate(
                 proposal=active,
-                mandate_context=mandate_ctx,
-                portfolio=run_context.portfolio,
+                mandate_context=inv.mandate_ctx,
+                portfolio=rc.portfolio,
                 counterfactual=cf_active,
-                market_assessment=market_assessment,
-                instruments=run_context.instruments,
-                quotes=run_context.quotes,
+                market_assessment=inv.market_assessment,
+                instruments=rc.instruments,
+                quotes=rc.quotes,
             )
             return {
                 "suitability_report": rep,
@@ -356,37 +350,38 @@ class PCAPWorkflowRunner:
             }
 
         def _persist_pcap_trace(
+            inv: _ActiveGraphInvocation,
             state: DeliberationState,
             *,
             adj: AdjudicationResult,
             v1: InvestmentProposal,
             v2: InvestmentProposal | None,
         ) -> None:
-            db = run_context.db_session
-            if db is None:
-                return
-            if (
-                db.scalar(select(DeliberationRow).where(DeliberationRow.deliberation_id == adj.deliberation_id))
-                is not None
-            ):
+            rc = inv.run_context
+            db = rc.db_session
+            if db is None or inv.deliberation_persisted:
                 return
 
-            db.add(
-                DeliberationRow(
-                    deliberation_id=adj.deliberation_id,
-                    simulation_run_id=state["simulation_run_id"],
-                    client_id=run_context.portfolio.client_id,
-                    sim_session=run_context.snapshot.sim_session,
-                    mandate_version=run_context.mandate.mandate_version,
-                    snapshot_id=run_context.snapshot.snapshot_id,
-                    deliberation_level=2 if state["deliberation_level"] == 2 else 1,
-                    trigger_codes=list(state["trigger_codes"]),
-                    outcome=adj.outcome,
-                )
+            conn = db.connection()
+            conn.execute(
+                _INSERT_DELIB_STMT,
+                {
+                    "deliberation_id": adj.deliberation_id,
+                    "simulation_run_id": state["simulation_run_id"],
+                    "client_id": rc.portfolio.client_id,
+                    "sim_session": rc.snapshot.sim_session,
+                    "mandate_version": rc.mandate.mandate_version,
+                    "snapshot_id": rc.snapshot.snapshot_id,
+                    "deliberation_level": 2 if state["deliberation_level"] == 2 else 1,
+                    "trigger_codes": list(state["trigger_codes"]),
+                    "outcome": adj.outcome,
+                },
             )
-            db.flush()
+            inv.deliberation_persisted = True
 
+            cf_json_by_ver: dict[int, dict[str, Any]] = {}
             seen_proposals: set[UUID] = set()
+            proposal_payloads: list[dict[str, Any]] = []
             claims_by_id: dict[str, StructuredClaim] = {}
             for prop in state["proposal_history"]:
                 for claim in prop.supporting_claims:
@@ -394,111 +389,121 @@ class PCAPWorkflowRunner:
                 if prop.proposal_id in seen_proposals:
                     continue
                 seen_proposals.add(prop.proposal_id)
-                cf_prop = cf_by_version.get(prop.version)
-                db.add(
-                    ProposalRow(
-                        proposal_id=prop.proposal_id,
-                        deliberation_id=adj.deliberation_id,
-                        version=prop.version,
-                        client_id=prop.client_id,
-                        action=prop.action,
-                        instrument_id=prop.instrument_id,
-                        quantity=prop.quantity,
-                        estimated_price=prop.estimated_price,
-                        payload={
+                cf_prop = inv.cf_by_version.get(prop.version)
+                if cf_prop is not None and prop.version not in cf_json_by_ver:
+                    cf_json_by_ver[prop.version] = cf_prop.model_dump(mode="json")
+                proposal_payloads.append(
+                    {
+                        "proposal_id": prop.proposal_id,
+                        "deliberation_id": adj.deliberation_id,
+                        "version": prop.version,
+                        "client_id": prop.client_id,
+                        "action": prop.action,
+                        "instrument_id": prop.instrument_id,
+                        "quantity": prop.quantity,
+                        "estimated_price": prop.estimated_price,
+                        "payload": {
                             **prop.model_dump(mode="json"),
-                            "counterfactual": cf_prop.model_dump(mode="json") if cf_prop is not None else None,
+                            "counterfactual": cf_json_by_ver.get(prop.version),
                         },
-                    )
+                    }
                 )
-            db.flush()
+            if proposal_payloads:
+                conn.execute(_INSERT_PROP_STMT, proposal_payloads)
 
             seen_challenges: set[UUID] = set()
+            challenge_payloads: list[dict[str, Any]] = []
             for ch in state["challenges"]:
                 if ch.challenge_id in seen_challenges:
                     continue
                 seen_challenges.add(ch.challenge_id)
-                db.add(
-                    ChallengeRow(
-                        challenge_id=ch.challenge_id,
-                        deliberation_id=adj.deliberation_id,
-                        proposal_id=ch.proposal_id,
-                        category=ch.category,
-                        severity=ch.severity,
-                        recommended_action=ch.recommended_action,
-                        payload=ch.model_dump(mode="json"),
-                    )
+                challenge_payloads.append(
+                    {
+                        "challenge_id": ch.challenge_id,
+                        "deliberation_id": adj.deliberation_id,
+                        "proposal_id": ch.proposal_id,
+                        "category": ch.category,
+                        "severity": ch.severity,
+                        "recommended_action": ch.recommended_action,
+                        "payload": ch.model_dump(mode="json"),
+                    }
                 )
-            db.flush()
+            if challenge_payloads:
+                conn.execute(_INSERT_CHAL_STMT, challenge_payloads)
 
-            for resp in state["responses"]:
-                if resp.challenge_id not in seen_challenges:
-                    continue
-                db.add(
-                    ChallengeResponseRow(
-                        deliberation_id=adj.deliberation_id,
-                        challenge_id=resp.challenge_id,
-                        response_type=resp.response_type,
-                        unresolved=resp.unresolved,
-                        payload=resp.model_dump(mode="json"),
-                    )
-                )
+            response_payloads = [
+                {
+                    "deliberation_id": adj.deliberation_id,
+                    "challenge_id": resp.challenge_id,
+                    "response_type": resp.response_type,
+                    "unresolved": resp.unresolved,
+                    "payload": resp.model_dump(mode="json"),
+                }
+                for resp in state["responses"]
+                if resp.challenge_id in seen_challenges
+            ]
+            if response_payloads:
+                conn.execute(_INSERT_RESP_STMT, response_payloads)
 
-            for ev_rec in registry.all_records().values():
-                db.add(
-                    EvidenceRecordRow(
-                        evidence_id=ev_rec.evidence_id,
-                        deliberation_id=adj.deliberation_id,
-                        source_type=ev_rec.source_type,
-                        freshness_age_sessions=ev_rec.freshness_age_sessions,
-                        payload_digest=ev_rec.payload_digest,
-                        metrics=dict(ev_rec.metrics),
-                    )
-                )
+            evidence_payloads = [
+                {
+                    "evidence_id": ev_rec.evidence_id,
+                    "deliberation_id": adj.deliberation_id,
+                    "source_type": ev_rec.source_type,
+                    "freshness_age_sessions": ev_rec.freshness_age_sessions,
+                    "payload_digest": ev_rec.payload_digest,
+                    "metrics": dict(ev_rec.metrics),
+                }
+                for ev_rec in inv.registry.all_records().values()
+            ]
+            if evidence_payloads:
+                conn.execute(_INSERT_EV_STMT, evidence_payloads)
 
             accepted_set = set(adj.accepted_claim_ids)
-            for claim_id, score in adj.claim_scores.items():
-                claim_obj = claims_by_id.get(claim_id)
-                db.add(
-                    ClaimAssessmentRow(
-                        deliberation_id=adj.deliberation_id,
-                        claim_id=claim_id,
-                        source_agent=claim_obj.source_agent if claim_obj is not None else "portfolio_manager",
-                        evidence_score=float(score),
-                        accepted=claim_id in accepted_set,
-                        score_breakdown={"composite_score": float(score)},
-                    )
-                )
+            claim_payloads = [
+                {
+                    "deliberation_id": adj.deliberation_id,
+                    "claim_id": claim_id,
+                    "source_agent": (
+                        claims_by_id[claim_id].source_agent if claim_id in claims_by_id else "portfolio_manager"
+                    ),
+                    "evidence_score": float(score),
+                    "accepted": claim_id in accepted_set,
+                    "score_breakdown": {"composite_score": float(score)},
+                }
+                for claim_id, score in adj.claim_scores.items()
+            ]
+            if claim_payloads:
+                conn.execute(_INSERT_CLAIM_STMT, claim_payloads)
 
-            cf_v1 = cf_by_version.get(v1.version)
-            cf_v2 = cf_by_version.get(v2.version) if v2 is not None else None
             suit = state["suitability_report"]
-            db.add(
-                AdjudicationRow(
-                    deliberation_id=adj.deliberation_id,
-                    proposal_id=adj.proposal_id,
-                    outcome=adj.outcome,
-                    selected_proposal_version=adj.selected_proposal_version,
-                    requires_governance_review=adj.requires_governance_review,
-                    decision_rationale=adj.decision_rationale,
-                    payload={
+            conn.execute(
+                _INSERT_ADJ_STMT,
+                {
+                    "deliberation_id": adj.deliberation_id,
+                    "proposal_id": adj.proposal_id,
+                    "outcome": adj.outcome,
+                    "selected_proposal_version": adj.selected_proposal_version,
+                    "requires_governance_review": adj.requires_governance_review,
+                    "decision_rationale": adj.decision_rationale,
+                    "payload": {
                         **adj.model_dump(mode="json"),
-                        "counterfactual_v1": cf_v1.model_dump(mode="json") if cf_v1 is not None else None,
-                        "counterfactual_v2": cf_v2.model_dump(mode="json") if cf_v2 is not None else None,
+                        "counterfactual_v1": cf_json_by_ver.get(v1.version),
+                        "counterfactual_v2": cf_json_by_ver.get(v2.version) if v2 is not None else None,
                         "suitability_report": suit.model_dump(mode="json") if suit is not None else None,
                     },
-                )
+                },
             )
-            db.flush()
 
         def node_adjudicate(state: DeliberationState) -> dict[str, Any]:
+            inv = self._ctx()
             history = state["proposal_history"]
             v1 = history[0]
             v2 = history[-1] if len(history) > 1 else None
 
             if state["pre_deliberation_hard_breach"]:
                 adj = AdjudicationResult(
-                    deliberation_id=delib_id,
+                    deliberation_id=inv.delib_id,
                     proposal_id=v1.proposal_id,
                     outcome="REJECT",
                     accepted_claim_ids=[],
@@ -513,7 +518,7 @@ class PCAPWorkflowRunner:
                     evidence_ids=list(v1.evidence_ids),
                     requires_governance_review=False,
                 )
-                _persist_pcap_trace(state, adj=adj, v1=v1, v2=None)
+                _persist_pcap_trace(inv, state, adj=adj, v1=v1, v2=None)
                 return {
                     "adjudication": adj,
                     "compliance_status": "REJECTED",
@@ -521,28 +526,30 @@ class PCAPWorkflowRunner:
                 }
 
             adj = self._adjudicator.adjudicate(
-                deliberation_id=delib_id,
+                deliberation_id=inv.delib_id,
                 original_proposal=v1,
                 revised_proposal=v2,
                 challenges=state["challenges"],
                 responses=state["responses"],
                 suitability_report=state["suitability_report"],
-                original_counterfactual=cf_by_version.get(v1.version),
-                revised_counterfactual=cf_by_version.get(v2.version) if v2 is not None else None,
-                evidence_records=registry,
+                original_counterfactual=inv.cf_by_version.get(v1.version),
+                revised_counterfactual=inv.cf_by_version.get(v2.version) if v2 is not None else None,
+                evidence_records=inv.registry,
                 max_staleness_sessions=self._settings.max_execution_staleness_sessions,
             )
-            _persist_pcap_trace(state, adj=adj, v1=v1, v2=v2)
+            _persist_pcap_trace(inv, state, adj=adj, v1=v1, v2=v2)
             return {
                 "adjudication": adj,
                 "status": f"ADJUDICATED_{adj.outcome}",
             }
 
         def node_govern(state: DeliberationState) -> dict[str, Any]:
+            inv = self._ctx()
+            rc = inv.run_context
             adj = state["adjudication"]
             selected = state["proposal"]
             assert adj is not None and selected is not None
-            cf_sel = cf_by_version[selected.version]
+            cf_sel = inv.cf_by_version[selected.version]
             suit_id = (
                 state["suitability_report"].suitability_report_id if state["suitability_report"] is not None else None
             )
@@ -558,31 +565,27 @@ class PCAPWorkflowRunner:
                 policy_version=self._settings.policy_version,
             )
 
-            if run_context.db_session is not None:
-                if (
-                    run_context.db_session.scalar(
-                        select(DeliberationRow).where(DeliberationRow.deliberation_id == pct.deliberation_id)
+            if rc.db_session is not None:
+                if not inv.deliberation_persisted:
+                    rc.db_session.connection().execute(
+                        _INSERT_DELIB_STMT,
+                        {
+                            "deliberation_id": pct.deliberation_id,
+                            "simulation_run_id": state["simulation_run_id"],
+                            "client_id": rc.portfolio.client_id,
+                            "sim_session": rc.snapshot.sim_session,
+                            "mandate_version": rc.mandate.mandate_version,
+                            "snapshot_id": rc.snapshot.snapshot_id,
+                            "deliberation_level": 2 if state["deliberation_level"] == 2 else 1,
+                            "trigger_codes": list(state["trigger_codes"]),
+                            "outcome": adj.outcome,
+                        },
                     )
-                    is None
-                ):
-                    run_context.db_session.add(
-                        DeliberationRow(
-                            deliberation_id=pct.deliberation_id,
-                            simulation_run_id=state["simulation_run_id"],
-                            client_id=run_context.portfolio.client_id,
-                            sim_session=run_context.snapshot.sim_session,
-                            mandate_version=run_context.mandate.mandate_version,
-                            snapshot_id=run_context.snapshot.snapshot_id,
-                            deliberation_level=2 if state["deliberation_level"] == 2 else 1,
-                            trigger_codes=list(state["trigger_codes"]),
-                            outcome=adj.outcome,
-                        )
-                    )
-                    run_context.db_session.flush()
+                    inv.deliberation_persisted = True
                 decision = self._compliance.evaluate_and_authorize(
-                    run_context.db_session,
+                    rc.db_session,
                     pct=pct,
-                    sim_session=run_context.snapshot.sim_session,
+                    sim_session=rc.snapshot.sim_session,
                     simulation_run_id=state["simulation_run_id"],
                     sim_date=state["simulation_date"],
                 )
@@ -594,22 +597,21 @@ class PCAPWorkflowRunner:
                     "status": f"GOVERNED_{decision.status}",
                 }
 
-            # Stateless deterministic policy evaluation when invoked without a DB session.
             assert selected.action != "HOLD" and selected.instrument_id is not None
             ctx = PolicyEvalContext(
-                mandate=run_context.mandate,
-                portfolio_before=run_context.portfolio,
+                mandate=rc.mandate,
+                portfolio_before=rc.portfolio,
                 counterfactual=cf_sel,
                 action=selected.action,
                 quantity=selected.quantity,
-                instrument=run_context.instruments.get(selected.instrument_id),
-                quote=run_context.quotes.get(selected.instrument_id),
-                instruments_by_id=dict(run_context.instruments),
-                quotes_by_id=dict(run_context.quotes),
+                instrument=rc.instruments.get(selected.instrument_id),
+                quote=rc.quotes.get(selected.instrument_id),
+                instruments_by_id=dict(rc.instruments),
+                quotes_by_id=dict(rc.quotes),
                 pct=pct,
-                active_db_mandate_version=run_context.mandate.mandate_version,
-                active_db_portfolio_version=run_context.portfolio.portfolio_version,
-                current_snapshot_id=run_context.snapshot.snapshot_id,
+                active_db_mandate_version=rc.mandate.mandate_version,
+                active_db_portfolio_version=rc.portfolio.portfolio_version,
+                current_snapshot_id=rc.snapshot.snapshot_id,
                 snapshot_exists=True,
                 max_execution_staleness_sessions=self._settings.max_execution_staleness_sessions,
                 drawdown_warning_ratio=self._settings.drawdown_warning_ratio,
@@ -696,8 +698,69 @@ class PCAPWorkflowRunner:
             {"govern": "govern", END: END},
         )
         graph.add_edge("govern", END)
+        return graph.compile()
 
-        compiled = graph.compile()
+    def run(
+        self,
+        *,
+        simulation_run_id: str,
+        simulation_date: str,
+        deliberation_level: Literal[1, 2],
+        trigger_codes: Sequence[str],
+        drawdown_defense_active: bool,
+        run_context: PCAPRunContext,
+    ) -> DeliberationState:
+        """Execute a strictly isolated, bounded PCAP workflow graph for one client."""
+        delib_id = uuid4()
+        registry = EvidenceRegistry()
+
+        # Register grounded market, event, and portfolio evidence entries upfront.
+        registry.register(
+            evidence_id=run_context.snapshot.snapshot_id,
+            source_type="MARKET_SNAPSHOT",
+            reference_timestamp=simulation_date,
+            freshness_age_sessions=0,
+            metrics={
+                "policy_rate_pct": run_context.snapshot.policy_rate_pct,
+                "yield_10y_pct": run_context.snapshot.yield_10y_pct,
+                "market_stress_index": run_context.snapshot.market_stress_index,
+                "regime": run_context.snapshot.regime,
+            },
+        )
+        for ev in run_context.events:
+            registry.register(
+                evidence_id=ev.event_id,
+                source_type="MARKET_EVENT",
+                reference_timestamp=simulation_date,
+                freshness_age_sessions=0,
+                metrics={"event_type": ev.event_type, "target_id": ev.target_id, "severity": ev.severity},
+            )
+
+        mandate_ctx: MandateContext = self._client_agent.resolve_mandate_context(
+            client=run_context.client,
+            mandate=run_context.mandate,
+            portfolio=run_context.portfolio,
+            sim_session=run_context.snapshot.sim_session,
+            recent_events=list(run_context.events),
+            drawdown_warning_ratio=self._settings.drawdown_warning_ratio,
+        )
+        market_assessment: MarketAssessment = (
+            self._market_analyst.assess_market(
+                snapshot=run_context.snapshot,
+                instruments=run_context.instruments,
+                quotes=run_context.quotes,
+                events=run_context.events,
+            )
+            if run_context.market_assessment is None
+            else run_context.market_assessment
+        )
+
+        ev_key = (run_context.snapshot.snapshot_id, tuple(ev.event_id for ev in run_context.events))
+        market_assessment_json = self._assessment_json_cache.get(ev_key)
+        if market_assessment_json is None:
+            market_assessment_json = market_assessment.model_dump(mode="json")
+            self._assessment_json_cache[ev_key] = market_assessment_json
+
         init_state: DeliberationState = {
             "simulation_run_id": simulation_run_id,
             "simulation_date": simulation_date,
@@ -708,7 +771,7 @@ class PCAPWorkflowRunner:
             "trigger_codes": list(trigger_codes),
             "drawdown_defense_active": drawdown_defense_active,
             "mandate_context": mandate_ctx.model_dump(mode="json"),
-            "market_assessment": market_assessment.model_dump(mode="json"),
+            "market_assessment": market_assessment_json,
             "proposal": None,
             "proposal_history": [],
             "challenges": [],
@@ -727,7 +790,20 @@ class PCAPWorkflowRunner:
             "reason_codes": [],
             "status": "STARTED",
         }
-        result = compiled.invoke(init_state, config={"recursion_limit": 12})
+
+        inv = _ActiveGraphInvocation(
+            run_context=run_context,
+            delib_id=delib_id,
+            simulation_date=simulation_date,
+            registry=registry,
+            mandate_ctx=mandate_ctx,
+            market_assessment=market_assessment,
+        )
+        token = _ACTIVE_INVOCATION.set(inv)
+        try:
+            result = self._compiled.invoke(init_state, config={"recursion_limit": 12})
+        finally:
+            _ACTIVE_INVOCATION.reset(token)
         return cast(DeliberationState, result)
 
 

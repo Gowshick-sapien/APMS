@@ -64,6 +64,7 @@ class TriggerEvaluator:
         rolling_asset_vol: Mapping[str, float] | None = None,
         last_review_session: int = 0,
         cashflow_credited: bool = False,
+        settled_hold_weights: Mapping[str, float] | None = None,
     ) -> TriggerEvaluationResult:
         """Classify triggers T1..T8 and assign selective activation level (0, 1, or 2)."""
         cfg = self._effective_settings()
@@ -77,7 +78,15 @@ class TriggerEvaluator:
         max_drift = max(
             abs(metrics.asset_class_weights.get(cls, 0.0) - mandate_weights_map.get(cls, 0.0)) for cls in all_classes
         )
-        if max_drift > mandate.drift_tolerance + 1e-6:
+        settled_unchanged = False
+        if settled_hold_weights is not None and not cashflow_credited:
+            drift_since_hold = max(
+                abs(metrics.asset_class_weights.get(cls, 0.0) - settled_hold_weights.get(cls, 0.0))
+                for cls in (all_classes | set(settled_hold_weights.keys()))
+            )
+            hold_anchor_band = max(cfg.min_rebalance_notional_pct, min(0.038, mandate.drift_tolerance * 0.85))
+            settled_unchanged = drift_since_hold <= hold_anchor_band + 1e-6
+        if max_drift > mandate.drift_tolerance + 1e-6 and not settled_unchanged:
             triggers.append("T1_ALLOCATION_DRIFT")
             details["T1_ALLOCATION_DRIFT"] = f"max_drift={max_drift:.4f} > {mandate.drift_tolerance:.4f}"
 
@@ -113,7 +122,7 @@ class TriggerEvaluator:
             t2_hits.append(f"dur={metrics.duration:.2f}/{mandate.max_duration:.2f}")
             if metrics.duration > mandate.max_duration + 1e-6:
                 hard_breach_detected = True
-        if t2_hits:
+        if t2_hits and (hard_breach_detected or not settled_unchanged):
             triggers.append("T2_APPROACH_LIMIT")
             details["T2_APPROACH_LIMIT"] = ", ".join(t2_hits)
 
@@ -149,18 +158,22 @@ class TriggerEvaluator:
         t5_reasons: list[str] = []
         if prev_regime is not None and snapshot.regime != prev_regime:
             t5_reasons.append(f"REGIME:{prev_regime}->{snapshot.regime}")
-        if snapshot.regime == "CREDIT_LIQUIDITY_STRESS":
+        if snapshot.regime == "CREDIT_LIQUIDITY_STRESS" and not settled_unchanged:
             t5_reasons.append("REGIME:CREDIT_LIQUIDITY_STRESS")
         for ev in events:
             if ev.event_type in {"RATE_HIKE", "SECTOR_SHOCK"}:
                 t5_reasons.append(f"{ev.event_id}:{ev.event_type}")
+        z_threshold = max(cfg.shock_zscore_threshold, 3.2) if settled_unchanged else cfg.shock_zscore_threshold
         for iid in portfolio.holdings:
+            inst_h = instruments.get(iid)
+            if inst_h is not None and inst_h.asset_class == "CASH":
+                continue
             q_asset = quotes.get(iid)
             sigma = rolling_asset_vol.get(iid) if rolling_asset_vol is not None else None
             if q_asset is not None and sigma is not None and sigma > 1e-8:
                 z = abs(q_asset.daily_return) / sigma
-                if z > cfg.shock_zscore_threshold:
-                    t5_reasons.append(f"{iid}:z={z:.2f}>{cfg.shock_zscore_threshold}")
+                if z > z_threshold:
+                    t5_reasons.append(f"{iid}:z={z:.2f}>{z_threshold}")
         if t5_reasons:
             triggers.append("T5_MARKET_SHOCK")
             details["T5_MARKET_SHOCK"] = ", ".join(t5_reasons)
@@ -169,7 +182,7 @@ class TriggerEvaluator:
         cash_w = portfolio.cash_balance / metrics.nav
         target_cash_anchor = max(mandate.target_weights.get("CASH", 0.0), mandate.min_liquidity_ratio)
         excess_cash = cash_w - target_cash_anchor
-        if cashflow_credited or excess_cash > cfg.cash_drag_threshold + 1e-6:
+        if cashflow_credited or (excess_cash > cfg.cash_drag_threshold + 1e-6 and not settled_unchanged):
             triggers.append("T6_CASH_DRAG")
             details["T6_CASH_DRAG"] = f"cash_w={cash_w:.4f}, excess={excess_cash:.4f}"
 

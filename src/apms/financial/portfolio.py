@@ -182,8 +182,83 @@ class PortfolioValuator:
         instruments: Mapping[str, Instrument],
         quotes: Mapping[str, InstrumentQuote],
     ) -> PortfolioValuationMetrics:
-        """Valuate one portfolio via the exact vectorized batch engine."""
-        return cls.batch_valuate([portfolio], instruments, quotes)[0]
+        """Valuate one portfolio via a lightweight pure-Python path matching batch_valuate."""
+        cash_val = float(portfolio.cash_balance)
+        if cash_val < 0.0:
+            raise AccountingConservationError(f"Negative cash_balance for {portfolio.client_id}: {cash_val}.")
+
+        holdings_val = 0.0
+        ai_total = 0.0
+        liq_num = cash_val
+        weighted_vals: list[tuple[str, Instrument, InstrumentQuote, float]] = []
+
+        for iid, qty in portfolio.holdings.items():
+            if iid == OPERATING_CASH_INSTRUMENT_ID:
+                raise AccountingConservationError(f"{OPERATING_CASH_INSTRUMENT_ID} must reside solely in cash_balance.")
+            if qty < 0.0:
+                raise AccountingConservationError(f"Negative holding for {portfolio.client_id} in {iid}: {qty}.")
+            if qty <= 0.0:
+                continue
+            inst = instruments.get(iid)
+            if inst is None:
+                raise AccountingConservationError(f"Unknown instrument {iid} in {portfolio.client_id} holdings.")
+            q = quotes.get(iid)
+            if q is None:
+                raise AccountingConservationError(f"Missing quote for active holding {iid}.")
+            val = qty * q.dirty_price
+            holdings_val += val
+            ai_total += qty * q.accrued_interest
+            liq_fac = 1.0 if inst.asset_class == "CASH" else q.liquidity_factor
+            liq_num += val * liq_fac
+            weighted_vals.append((iid, inst, q, val))
+
+        nav_val = cash_val + holdings_val
+        if nav_val <= 0.0 or not float(np.isfinite(nav_val)):
+            raise AccountingConservationError("Batch valuation produced non-positive or non-finite NAV.")
+        if abs(nav_val - (cash_val + holdings_val)) >= ACCOUNTING_NAV_TOLERANCE:
+            raise AccountingConservationError(f"Vectorized NAV conservation failure on {portfolio.client_id}.")
+
+        peak_nav = max(float(portfolio.peak_nav), nav_val)
+        dd_val = min(1.0, max(0.0, 1.0 - (nav_val / peak_nav)))
+        liq_ratio = liq_num / nav_val
+
+        class_weights: dict[str, float] = {}
+        if cash_val > 0.0:
+            class_weights["CASH"] = cash_val / nav_val
+        issuer_weights: dict[str, float] = {}
+        sector_weights: dict[str, float] = {}
+        inst_weights: dict[str, float] = {}
+        dur_val = 0.0
+        hhi_val = 0.0
+
+        for iid, inst, q, val in weighted_vals:
+            w = val / nav_val
+            inst_weights[iid] = w
+            dur_val += w * q.modified_duration
+            class_weights[inst.asset_class] = class_weights.get(inst.asset_class, 0.0) + w
+            if is_issuer_cap_applicable(inst):
+                issuer_weights[inst.issuer_id] = issuer_weights.get(inst.issuer_id, 0.0) + w
+            if is_sector_cap_applicable(inst):
+                sector_weights[inst.sector] = sector_weights.get(inst.sector, 0.0) + w
+            if inst.asset_class != "CASH":
+                hhi_val += w * w
+
+        return PortfolioValuationMetrics(
+            client_id=portfolio.client_id,
+            nav=nav_val,
+            peak_nav=peak_nav,
+            cash_balance=cash_val,
+            holdings_value=holdings_val,
+            accrued_interest_breakdown=ai_total,
+            rolling_drawdown=dd_val,
+            liquidity_ratio=liq_ratio,
+            duration=dur_val,
+            hhi=hhi_val,
+            asset_class_weights=class_weights,
+            issuer_weights=issuer_weights,
+            sector_weights=sector_weights,
+            instrument_weights=inst_weights,
+        )
 
     @classmethod
     def valuate_and_refresh_states(
@@ -199,7 +274,7 @@ class PortfolioValuator:
         refreshed: list[PortfolioState] = []
         for portfolio, m in zip(portfolios, metrics, strict=True):
             refreshed.append(
-                PortfolioState(
+                PortfolioState.model_construct(
                     client_id=portfolio.client_id,
                     portfolio_version=portfolio.portfolio_version,
                     sim_session=portfolio.sim_session if sim_session is None else sim_session,

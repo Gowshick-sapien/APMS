@@ -26,29 +26,24 @@ def _compute_metrics_allowing_negative_cash(
     instruments: Mapping[str, Instrument],
     quotes: Mapping[str, InstrumentQuote],
 ) -> PortfolioValuationMetrics:
-    """Fallback metric calculator when a hypothetical BUY causes negative post_cash (POL-007).
+    """Fast pure-Python metric calculator for counterfactual portfolios (handles negative post_cash for POL-007)."""
+    holdings_val = 0.0
+    ai_total = 0.0
+    liq_num = cash_balance
+    weighted_vals: list[tuple[str, Instrument, InstrumentQuote, float]] = []
 
-    Shares identical valuation rules with PortfolioValuator while bypassing PortfolioState's
-    cash >= 0 schema validator so Governance can evaluate all 12 rules cleanly.
-    """
-    if cash_balance >= 0.0:
-        tmp_state = PortfolioState(
-            client_id=client_id,
-            portfolio_version=1,
-            sim_session=0,
-            cash_balance=cash_balance,
-            accrued_interest_breakdown=0.0,
-            holdings={k: v for k, v in holdings.items() if v > 0.0},
-            cost_basis={k: quotes[k].dirty_price for k, v in holdings.items() if v > 0.0},
-            nav=max(1e-6, cash_balance + sum(v * quotes[k].dirty_price for k, v in holdings.items() if v > 0.0)),
-            peak_nav=max(
-                peak_nav,
-                cash_balance + sum(v * quotes[k].dirty_price for k, v in holdings.items() if v > 0.0),
-            ),
-        )
-        return PortfolioValuator.valuate_single(tmp_state, instruments, quotes)
+    for iid, qty in holdings.items():
+        if qty <= 0.0:
+            continue
+        inst = instruments[iid]
+        q = quotes[iid]
+        val = qty * q.dirty_price
+        holdings_val += val
+        ai_total += qty * q.accrued_interest
+        liq_fac = 1.0 if inst.asset_class == "CASH" else q.liquidity_factor
+        liq_num += val * liq_fac
+        weighted_vals.append((iid, inst, q, val))
 
-    holdings_val = sum(qty * quotes[iid].dirty_price for iid, qty in holdings.items() if qty > 0.0)
     raw_nav = cash_balance + holdings_val
     nav = max(1e-6, raw_nav)
     eff_peak = max(peak_nav, nav)
@@ -59,17 +54,10 @@ def _compute_metrics_allowing_negative_cash(
     issuer_weights: dict[str, float] = {}
     sector_weights: dict[str, float] = {}
     instrument_weights: dict[str, float] = {}
-    liq_num = cash_balance
     duration = 0.0
     hhi = 0.0
-    ai_total = 0.0
 
-    for iid, qty in holdings.items():
-        if qty <= 0.0:
-            continue
-        inst = instruments[iid]
-        q = quotes[iid]
-        val = qty * q.dirty_price
+    for iid, inst, q, val in weighted_vals:
         w = val / nav
         instrument_weights[iid] = w
         class_weights[inst.asset_class] = class_weights.get(inst.asset_class, 0.0) + w
@@ -77,10 +65,7 @@ def _compute_metrics_allowing_negative_cash(
             issuer_weights[inst.issuer_id] = issuer_weights.get(inst.issuer_id, 0.0) + w
         if is_sector_cap_applicable(inst):
             sector_weights[inst.sector] = sector_weights.get(inst.sector, 0.0) + w
-        liq_fac = 1.0 if inst.asset_class == "CASH" else q.liquidity_factor
-        liq_num += val * liq_fac
         duration += w * q.modified_duration
-        ai_total += qty * q.accrued_interest
         if inst.asset_class != "CASH":
             hhi += w * w
 
@@ -117,8 +102,9 @@ class CounterfactualEvaluator:
         market_snapshot_id: str | None = None,
         rate_shock_bps: int = 100,
         spread_shock_bps: int = 150,
+        pre_metrics: PortfolioValuationMetrics | None = None,
     ) -> CounterfactualResult:
-        """Simulate trade impact on a deep copy of PortfolioState and return 25-field CounterfactualResult."""
+        """Simulate trade impact on PortfolioState and return 25-field CounterfactualResult."""
         if instrument_id == OPERATING_CASH_INSTRUMENT_ID:
             raise ValueError(f"Cannot execute counterfactual trade directly on {OPERATING_CASH_INSTRUMENT_ID}.")
         if instrument_id not in instruments:
@@ -126,8 +112,8 @@ class CounterfactualEvaluator:
         if instrument_id not in quotes:
             raise KeyError(f"Missing quote for instrument_id={instrument_id}")
 
-        isolated = portfolio.model_copy(deep=True)
-        pre_metrics = PortfolioValuator.valuate_single(isolated, instruments, quotes)
+        if pre_metrics is None:
+            pre_metrics = PortfolioValuator.valuate_single(portfolio, instruments, quotes)
 
         inst = instruments[instrument_id]
         quote = quotes[instrument_id]
@@ -149,8 +135,8 @@ class CounterfactualEvaluator:
             spread_cost_bps = 0.0
             cash_delta = 0.0
 
-        post_cash = isolated.cash_balance + cash_delta
-        post_holdings = {k: v for k, v in isolated.holdings.items() if v > 0.0}
+        post_cash = portfolio.cash_balance + cash_delta
+        post_holdings = {k: v for k, v in portfolio.holdings.items() if v > 0.0}
         if action == "BUY":
             post_holdings[instrument_id] = post_holdings.get(instrument_id, 0.0) + max(0.0, quantity)
         else:
@@ -161,9 +147,9 @@ class CounterfactualEvaluator:
                 post_holdings[instrument_id] = remaining
 
         post_metrics = _compute_metrics_allowing_negative_cash(
-            client_id=isolated.client_id,
+            client_id=portfolio.client_id,
             cash_balance=post_cash,
-            peak_nav=isolated.peak_nav,
+            peak_nav=portfolio.peak_nav,
             holdings=post_holdings,
             instruments=instruments,
             quotes=quotes,
@@ -178,7 +164,7 @@ class CounterfactualEvaluator:
         )
         worst_stress = max(stress_rate, stress_spread)
         stressed_nav = post_metrics.nav * (1.0 - worst_stress)
-        eff_peak = max(isolated.peak_nav, post_metrics.nav)
+        eff_peak = max(portfolio.peak_nav, post_metrics.nav)
         post_stressed_dd = min(1.0, max(post_metrics.rolling_drawdown, 1.0 - (stressed_nav / eff_peak)))
 
         weighted_yield = sum(
@@ -188,8 +174,8 @@ class CounterfactualEvaluator:
         est_net_yield = weighted_yield - cost_drag
 
         return CounterfactualResult(
-            client_id=isolated.client_id,
-            portfolio_version=isolated.portfolio_version,
+            client_id=portfolio.client_id,
+            portfolio_version=portfolio.portfolio_version,
             market_snapshot_id=snap_id,
             pre_nav=pre_metrics.nav,
             post_nav=post_metrics.nav,

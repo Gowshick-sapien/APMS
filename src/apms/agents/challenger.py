@@ -370,23 +370,51 @@ class ChallengerAgent:
                     alt_inst.min_lot_size,
                     float(int((notional / alt_quote.dirty_price) // alt_inst.min_lot_size)) * alt_inst.min_lot_size,
                 )
-                _add(
-                    category="ALTERNATIVE",
-                    severity="HIGH",
-                    claim=f"Superior peer {alt_inst.instrument_id} offers lower spread or higher liquidity.",
-                    explanation=(
-                        f"{alt_inst.instrument_id} (liq={alt_quote.liquidity_factor:.3f}, "
-                        f"spread={alt_quote.effective_spread_bps:.1f}bps) dominates {inst.instrument_id}."
-                    ),
-                    metrics={
-                        "alt_liquidity_factor": alt_quote.liquidity_factor,
-                        "alt_spread_bps": alt_quote.effective_spread_bps,
-                    },
-                    constraints=["ALTERNATIVE_PEER_DOMINANCE"],
-                    action="SUBSTITUTE_INSTRUMENT",
-                    alt_id=alt_inst.instrument_id,
-                    alt_qty=alt_qty,
+                alt_cf = CounterfactualEvaluator.evaluate(
+                    portfolio,
+                    "BUY",
+                    alt_inst.instrument_id,
+                    alt_qty,
+                    instruments,
+                    quotes,
+                    market_snapshot_id=snapshot.snapshot_id,
                 )
+                alt_iss_ok = (not is_issuer_cap_applicable(alt_inst)) or (
+                    alt_cf.post_issuer_weights.get(alt_inst.issuer_id, 0.0) <= mandate.max_issuer_exposure + _EPS
+                )
+                alt_sec_ok = (not is_sector_cap_applicable(alt_inst)) or (
+                    alt_cf.post_sector_weights.get(alt_inst.sector, 0.0) <= mandate.max_sector_exposure + _EPS
+                )
+                alt_ok = (
+                    alt_cf.post_cash >= -_EPS
+                    and alt_iss_ok
+                    and alt_sec_ok
+                    and alt_cf.post_asset_class_weights.get("EQUITY_ETF", 0.0) <= mandate.max_equity_exposure + _EPS
+                    and alt_cf.post_asset_class_weights.get("CORP_BOND", 0.0) <= mandate.max_credit_exposure + _EPS
+                    and alt_cf.post_liquidity_ratio + _EPS >= mandate.min_liquidity_ratio
+                    and alt_cf.post_duration <= mandate_context.effective_max_duration + _EPS
+                    and alt_cf.post_stressed_drawdown <= cf.post_stressed_drawdown + 1e-4
+                    and alt_cf.post_liquidity_ratio + 1e-4 >= cf.post_liquidity_ratio - 0.01
+                    and alt_cf.post_duration <= cf.post_duration + 0.05
+                )
+                if alt_ok:
+                    _add(
+                        category="ALTERNATIVE",
+                        severity="HIGH",
+                        claim=f"Superior peer {alt_inst.instrument_id} offers lower spread or higher liquidity.",
+                        explanation=(
+                            f"{alt_inst.instrument_id} (liq={alt_quote.liquidity_factor:.3f}, "
+                            f"spread={alt_quote.effective_spread_bps:.1f}bps) dominates {inst.instrument_id}."
+                        ),
+                        metrics={
+                            "alt_liquidity_factor": alt_quote.liquidity_factor,
+                            "alt_spread_bps": alt_quote.effective_spread_bps,
+                        },
+                        constraints=["ALTERNATIVE_PEER_DOMINANCE"],
+                        action="SUBSTITUTE_INSTRUMENT",
+                        alt_id=alt_inst.instrument_id,
+                        alt_qty=alt_qty,
+                    )
 
         return deduplicate_challenges(challenges), cf
 

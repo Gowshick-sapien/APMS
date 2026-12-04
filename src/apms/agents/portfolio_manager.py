@@ -17,6 +17,7 @@ from apms.financial.optimization import OptimizationService, OptimizedOrderSpec
 from apms.financial.portfolio import PortfolioValuator
 from apms.financial.risk import RiskEngine, TickMarketRiskSnapshot
 from apms.financial.schemas import (
+    ClientMandate,
     Instrument,
     InstrumentQuote,
     MandateContext,
@@ -24,6 +25,7 @@ from apms.financial.schemas import (
     PortfolioState,
 )
 from apms.governance.counterfactual import CounterfactualEvaluator
+from apms.governance.schemas import CounterfactualResult
 
 ALLOWED_TOOLS: tuple[str, ...] = (
     "run_constrained_optimizer",
@@ -47,6 +49,88 @@ class PortfolioManagerAgent:
     ) -> None:
         self._optimizer = OptimizationService() if optimizer is None else optimizer
         self._risk_engine = RiskEngine() if risk_engine is None else risk_engine
+
+    @staticmethod
+    def _is_cf_within_mandate(cf: CounterfactualResult, mandate: ClientMandate) -> bool:
+        if cf.post_cash < -1e-6:
+            return False
+        if cf.post_asset_class_weights.get("EQUITY_ETF", 0.0) > mandate.max_equity_exposure + 1e-6:
+            return False
+        if cf.post_asset_class_weights.get("CORP_BOND", 0.0) > mandate.max_credit_exposure + 1e-6:
+            return False
+        if max(cf.post_issuer_weights.values(), default=0.0) > mandate.max_issuer_exposure + 1e-6:
+            return False
+        if max(cf.post_sector_weights.values(), default=0.0) > mandate.max_sector_exposure + 1e-6:
+            return False
+        if cf.post_liquidity_ratio + 1e-6 < mandate.min_liquidity_ratio:
+            return False
+        if cf.post_duration > mandate.max_duration + 1e-6:
+            return False
+        stress_loss = max(cf.stress_drawdown_100bps_rate, cf.stress_drawdown_150bps_spread)
+        if stress_loss > mandate.max_stress_loss_tolerance + 1e-6:
+            return False
+        return True
+
+    @classmethod
+    def _select_primary_order(
+        cls,
+        *,
+        orders: Sequence[OptimizedOrderSpec],
+        mandate: ClientMandate,
+        portfolio: PortfolioState,
+        instruments: Mapping[str, Instrument],
+        quotes: Mapping[str, InstrumentQuote],
+        snapshot_id: str,
+    ) -> tuple[OptimizedOrderSpec, CounterfactualResult]:
+        pre_metrics = PortfolioValuator.valuate_single(portfolio, instruments, quotes)
+        mandatory = [o for o in orders if o.action == "SELL" and o.mandatory_compliance_trade]
+        if mandatory:
+            chosen = max(mandatory, key=lambda o: o.estimated_notional)
+            cf = CounterfactualEvaluator.evaluate(
+                portfolio,
+                chosen.action,
+                chosen.instrument_id,
+                chosen.quantity,
+                instruments,
+                quotes,
+                market_snapshot_id=snapshot_id,
+                pre_metrics=pre_metrics,
+            )
+            return chosen, cf
+
+        sorted_orders = sorted(orders, key=lambda o: o.estimated_notional, reverse=True)
+        evaluated: list[tuple[OptimizedOrderSpec, CounterfactualResult]] = []
+        for order in sorted_orders:
+            cf = CounterfactualEvaluator.evaluate(
+                portfolio,
+                order.action,
+                order.instrument_id,
+                order.quantity,
+                instruments,
+                quotes,
+                market_snapshot_id=snapshot_id,
+                pre_metrics=pre_metrics,
+            )
+            if cls._is_cf_within_mandate(cf, mandate):
+                return order, cf
+            evaluated.append((order, cf))
+
+        def _breach_excess(cf: CounterfactualResult) -> float:
+            eq_w = cf.post_asset_class_weights.get("EQUITY_ETF", 0.0)
+            cred_w = cf.post_asset_class_weights.get("CORP_BOND", 0.0)
+            stress_loss = max(cf.stress_drawdown_100bps_rate, cf.stress_drawdown_150bps_spread)
+            return (
+                max(0.0, -cf.post_cash)
+                + max(0.0, eq_w - mandate.max_equity_exposure)
+                + max(0.0, cred_w - mandate.max_credit_exposure)
+                + max(0.0, max(cf.post_issuer_weights.values(), default=0.0) - mandate.max_issuer_exposure)
+                + max(0.0, max(cf.post_sector_weights.values(), default=0.0) - mandate.max_sector_exposure)
+                + max(0.0, mandate.min_liquidity_ratio - cf.post_liquidity_ratio)
+                + max(0.0, stress_loss - mandate.max_stress_loss_tolerance)
+                + max(0.0, cf.post_duration - mandate.max_duration) * 0.1
+            )
+
+        return min(evaluated, key=lambda pair: (_breach_excess(pair[1]), -pair[0].estimated_notional))
 
     def propose(
         self,
@@ -109,20 +193,15 @@ class PortfolioManagerAgent:
                 evidence_ids=ev_ids,
             )
 
-        primary: OptimizedOrderSpec = next(
-            (o for o in opt_res.orders if o.action == "SELL" and o.mandatory_compliance_trade),
-            opt_res.orders[0],
+        primary, cf = self._select_primary_order(
+            orders=opt_res.orders,
+            mandate=mandate_context.mandate,
+            portfolio=portfolio,
+            instruments=instruments,
+            quotes=quotes,
+            snapshot_id=snapshot.snapshot_id,
         )
         q_target = quotes[primary.instrument_id]
-        cf = CounterfactualEvaluator.evaluate(
-            portfolio,
-            primary.action,
-            primary.instrument_id,
-            primary.quantity,
-            instruments,
-            quotes,
-            market_snapshot_id=snapshot.snapshot_id,
-        )
 
         alternatives: list[dict[str, str]] = []
         for alt in opt_res.orders:
@@ -195,8 +274,25 @@ class PortfolioManagerAgent:
         revised_action = proposal.action
         revised_inst_id = proposal.instrument_id
         revised_qty = proposal.quantity
+        qty_reduction_ratio = 1.0
         should_revise = False
         abort_to_hold = False
+        cf_v1: CounterfactualResult | None = None
+        if (
+            proposal.action in {"BUY", "SELL"}
+            and proposal.instrument_id is not None
+            and proposal.instrument_id in quotes
+            and any(ch.recommended_action == "SUBSTITUTE_INSTRUMENT" for ch in challenges)
+        ):
+            cf_v1 = CounterfactualEvaluator.evaluate(
+                portfolio,
+                proposal.action,
+                proposal.instrument_id,
+                proposal.quantity,
+                instruments,
+                quotes,
+                market_snapshot_id=snapshot.snapshot_id,
+            )
 
         for ch in challenges:
             if ch.severity == "CRITICAL" and ch.recommended_action in {"REJECT", "DEFER", "HOLD"}:
@@ -214,12 +310,38 @@ class PortfolioManagerAgent:
                 alt_id = ch.alternative_instrument_id
                 assert alt_id is not None
                 alt_inst = instruments[alt_id]
-                alt_qty = (
+                raw_alt_qty = (
                     ch.alternative_quantity if ch.alternative_quantity and ch.alternative_quantity > 0 else revised_qty
                 )
+                scaled_alt_qty = raw_alt_qty * qty_reduction_ratio
                 lot = alt_inst.min_lot_size
-                aligned_qty = max(lot, math.floor(alt_qty / lot) * lot)
-                if alt_inst.is_tradable and quotes[alt_id].is_tradable:
+                aligned_qty = max(lot, math.floor(scaled_alt_qty / lot) * lot)
+                alt_cf = (
+                    CounterfactualEvaluator.evaluate(
+                        portfolio,
+                        "BUY",
+                        alt_id,
+                        aligned_qty,
+                        instruments,
+                        quotes,
+                        market_snapshot_id=snapshot.snapshot_id,
+                    )
+                    if alt_inst.is_tradable and quotes[alt_id].is_tradable
+                    else None
+                )
+                non_regressing = True
+                if cf_v1 is not None and alt_cf is not None:
+                    non_regressing = (
+                        alt_cf.post_stressed_drawdown <= cf_v1.post_stressed_drawdown + 1e-4
+                        and alt_cf.post_liquidity_ratio + 1e-4 >= cf_v1.post_liquidity_ratio - 0.01
+                        and alt_cf.post_duration <= cf_v1.post_duration + 0.05
+                    )
+                alt_compliant = (
+                    alt_cf is not None
+                    and self._is_cf_within_mandate(alt_cf, mandate_context.mandate)
+                    and non_regressing
+                )
+                if alt_inst.is_tradable and quotes[alt_id].is_tradable and alt_compliant:
                     revised_inst_id = alt_id
                     revised_qty = aligned_qty
                     should_revise = True
@@ -239,9 +361,11 @@ class PortfolioManagerAgent:
                         ChallengeResponse(
                             challenge_id=ch.challenge_id,
                             response_type="CONTEST",
-                            explanation="Alternative instrument is non-tradable.",
+                            explanation=(
+                                "Alternative instrument is non-tradable, violates limits, or regresses risk metrics."
+                            ),
                             evidence_ids=list(ch.evidence_ids),
-                            unresolved=True,
+                            unresolved=not (alt_inst.is_tradable and quotes[alt_id].is_tradable),
                         )
                     )
             elif ch.recommended_action == "REDUCE_QUANTITY" and ch.alternative_quantity is not None and revised_inst_id:
@@ -250,6 +374,8 @@ class PortfolioManagerAgent:
                 candidate_qty = math.floor(ch.alternative_quantity / lot) * lot
                 if candidate_qty > 0.0 and candidate_qty < revised_qty:
                     revised_qty = candidate_qty
+                    if proposal.quantity > 0.0:
+                        qty_reduction_ratio = min(qty_reduction_ratio, candidate_qty / proposal.quantity)
                     should_revise = True
                     responses.append(
                         ChallengeResponse(
@@ -258,6 +384,20 @@ class PortfolioManagerAgent:
                             explanation=f"Reduced quantity to {candidate_qty:.2f} units per Challenger feedback.",
                             evidence_ids=list(ch.evidence_ids),
                             revised_quantity=candidate_qty,
+                            unresolved=False,
+                        )
+                    )
+                elif should_revise and 0.0 < revised_qty <= candidate_qty < proposal.quantity:
+                    responses.append(
+                        ChallengeResponse(
+                            challenge_id=ch.challenge_id,
+                            response_type="ACCEPT",
+                            explanation=(
+                                f"Accepted stricter quantity reduction to {revised_qty:.2f} units "
+                                f"(<= {candidate_qty:.2f})."
+                            ),
+                            evidence_ids=list(ch.evidence_ids),
+                            revised_quantity=revised_qty,
                             unresolved=False,
                         )
                     )

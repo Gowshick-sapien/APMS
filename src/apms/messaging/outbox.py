@@ -8,12 +8,14 @@ from dataclasses import dataclass
 from typing import Any, cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import event, func, insert, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from apms.db.models import OutboxEventRow, utc_now
 from apms.messaging.event_bus import EventBus
 from apms.messaging.schemas import EventEnvelope, TopicName
+
+_INSERT_OUTBOX_STMT = insert(OutboxEventRow)
 
 
 @dataclass(frozen=True)
@@ -59,33 +61,68 @@ class OutboxRepository:
         payload: Mapping[str, Any],
         causation_id: UUID | None = None,
         event_id: UUID | None = None,
+        core_insert: bool = False,
     ) -> OutboxEventRow:
         """Allocate next monotonic client_event_seq and persist unpublished OutboxEventRow."""
-        next_seq = (
-            session.scalar(
-                select(func.coalesce(func.max(OutboxEventRow.client_event_seq), 0)).where(
-                    OutboxEventRow.simulation_run_id == simulation_run_id,
-                    OutboxEventRow.client_id == client_id,
+        if not session.info.get("_outbox_hooks_installed"):
+            session.info["_outbox_hooks_installed"] = True
+            event.listen(session, "after_commit", lambda s: s.info.pop("_outbox_seqs", None))
+            event.listen(session, "after_rollback", lambda s: s.info.pop("_outbox_seqs", None))
+
+        seq_cache: dict[tuple[str, str], int] = session.info.setdefault("_outbox_seqs", {})
+        cache_key = (simulation_run_id, client_id)
+        if cache_key in seq_cache:
+            next_seq = seq_cache[cache_key] + 1
+        else:
+            last_seq = (
+                session.scalar(
+                    select(func.coalesce(func.max(OutboxEventRow.client_event_seq), 0)).where(
+                        OutboxEventRow.simulation_run_id == simulation_run_id,
+                        OutboxEventRow.client_id == client_id,
+                    )
                 )
+                or 0
             )
-            or 0
-        ) + 1
+            next_seq = int(last_seq) + 1
+        seq_cache[cache_key] = next_seq
+
+        resolved_event_id = uuid4() if event_id is None else event_id
+        payload_dict = dict(payload)
+        created_ts = utc_now()
         row = OutboxEventRow(
-            event_id=uuid4() if event_id is None else event_id,
+            event_id=resolved_event_id,
             simulation_run_id=simulation_run_id,
             client_id=client_id,
             client_event_seq=next_seq,
             causation_id=causation_id,
             topic=topic,
             event_type=event_type,
-            payload=dict(payload),
-            created_utc=utc_now(),
+            payload=payload_dict,
+            created_utc=created_ts,
             published_at=None,
             retry_count=0,
             last_error=None,
         )
+        if core_insert:
+            session.connection().execute(
+                _INSERT_OUTBOX_STMT,
+                {
+                    "event_id": resolved_event_id,
+                    "simulation_run_id": simulation_run_id,
+                    "client_id": client_id,
+                    "client_event_seq": next_seq,
+                    "causation_id": causation_id,
+                    "topic": topic,
+                    "event_type": event_type,
+                    "payload": payload_dict,
+                    "created_utc": created_ts,
+                    "published_at": None,
+                    "retry_count": 0,
+                    "last_error": None,
+                },
+            )
+            return row
         session.add(row)
-        session.flush()
         return row
 
 
@@ -141,6 +178,7 @@ class OutboxRelay:
             rows = list(session.scalars(stmt).all())
             polled = len(rows)
 
+            published_ids: list[UUID] = []
             for row in rows:
                 envelope = _row_to_envelope(row)
                 try:
@@ -153,9 +191,18 @@ class OutboxRelay:
                         exhausted += 1
                     backoff_needed = max(backoff_needed, self.compute_backoff_seconds(row.retry_count))
                 else:
-                    row.published_at = utc_now()
-                    row.last_error = None
+                    published_ids.append(row.event_id)
                     published += 1
+
+            if published_ids:
+                pub_ts = utc_now()
+                for idx in range(0, len(published_ids), 400):
+                    id_chunk = published_ids[idx : idx + 400]
+                    session.execute(
+                        update(OutboxEventRow)
+                        .where(OutboxEventRow.event_id.in_(id_chunk))
+                        .values(published_at=pub_ts, last_error=None)
+                    )
 
             session.commit()
 
@@ -182,7 +229,7 @@ class OutboxRelay:
             total_published += res.published
             total_failed += res.failed
             total_exhausted += res.exhausted
-            if res.polled == 0:
+            if res.polled == 0 or (res.polled < self._batch_size and res.failed == 0):
                 break
         return OutboxFlushResult(
             polled=total_polled,

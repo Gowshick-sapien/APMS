@@ -72,6 +72,7 @@ class ClientOrchestrator:
         rolling_asset_vol: Mapping[str, float] | None = None,
         last_review_session: int = 0,
         cashflow_credited: bool = False,
+        settled_hold_weights: Mapping[str, float] | None = None,
         market_risk: TickMarketRiskSnapshot | None = None,
         db_session: Session | None = None,
         log_calm_heartbeat: bool = False,
@@ -91,6 +92,7 @@ class ClientOrchestrator:
             rolling_asset_vol=rolling_asset_vol,
             last_review_session=last_review_session,
             cashflow_credited=cashflow_credited,
+            settled_hold_weights=settled_hold_weights,
         )
 
         if trig.deliberation_level == 0:

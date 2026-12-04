@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 from uuid import uuid4
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import bindparam, delete, insert, select, update
 from sqlalchemy.orm import Session
 
 from apms.config import get_settings
@@ -44,6 +44,117 @@ from apms.governance.schemas import (
     verify_authorization_hmac,
 )
 from apms.messaging.outbox import OutboxRepository
+
+_INSERT_HOLDING_STMT = insert(HoldingRow)
+_INSERT_ORDER_STMT = insert(OrderRow)
+_INSERT_EXECUTION_STMT = insert(ExecutionRow)
+
+_SEL_EXISTING_EXEC_STMT = select(
+    ExecutionRow.execution_id,
+    ExecutionRow.order_id,
+    ExecutionRow.trade_id,
+    ExecutionRow.client_id,
+    ExecutionRow.idempotency_key,
+    ExecutionRow.sim_session,
+    ExecutionRow.action,
+    ExecutionRow.instrument_id,
+    ExecutionRow.quantity,
+    ExecutionRow.fill_price,
+    ExecutionRow.fee,
+    ExecutionRow.slippage_cost,
+    ExecutionRow.cash_before,
+    ExecutionRow.cash_after,
+    ExecutionRow.realized_pnl,
+    ExecutionRow.portfolio_version_before,
+    ExecutionRow.portfolio_version_after,
+    ExecutionRow.executed_utc,
+).where(
+    ExecutionRow.client_id == bindparam("b_client_id"),
+    ExecutionRow.idempotency_key == bindparam("b_idem"),
+)
+
+_AUTH_COLS = (
+    AuthorizationRow.token_id,
+    AuthorizationRow.pct_id,
+    AuthorizationRow.trade_id,
+    AuthorizationRow.client_id,
+    AuthorizationRow.portfolio_version,
+    AuthorizationRow.mandate_version,
+    AuthorizationRow.market_snapshot_id,
+    AuthorizationRow.payload_sha256,
+    AuthorizationRow.hmac_signature,
+    AuthorizationRow.expires_at_session,
+    AuthorizationRow.consumed_at,
+)
+_SEL_AUTH_STMT = select(*_AUTH_COLS).where(AuthorizationRow.token_id == bindparam("b_token_id"))
+_SEL_AUTH_PG_STMT = _SEL_AUTH_STMT.with_for_update()
+
+_SEL_PCT_STMT = select(
+    ProofCarryingTradeRow.compliance_status,
+    ProofCarryingTradeRow.payload_sha256,
+    ProofCarryingTradeRow.trade_id,
+    ProofCarryingTradeRow.client_id,
+    ProofCarryingTradeRow.portfolio_version,
+    ProofCarryingTradeRow.mandate_version,
+    ProofCarryingTradeRow.market_snapshot_id,
+    ProofCarryingTradeRow.payload,
+).where(ProofCarryingTradeRow.pct_id == bindparam("b_pct_id"))
+
+_PORT_COLS = (
+    PortfolioRow.client_id,
+    PortfolioRow.portfolio_version,
+    PortfolioRow.sim_session,
+    PortfolioRow.cash_balance,
+    PortfolioRow.accrued_interest_breakdown,
+    PortfolioRow.nav,
+    PortfolioRow.peak_nav,
+)
+_SEL_PORT_STMT = select(*_PORT_COLS).where(PortfolioRow.client_id == bindparam("b_client_id"))
+_SEL_PORT_PG_STMT = _SEL_PORT_STMT.with_for_update()
+
+_SEL_ACTIVE_MANDATE_VER_STMT = (
+    select(ClientMandateRow.mandate_version)
+    .where(
+        ClientMandateRow.client_id == bindparam("b_client_id"),
+        ClientMandateRow.effective_from_session <= bindparam("b_sim_session"),
+    )
+    .order_by(ClientMandateRow.mandate_version.desc())
+    .limit(1)
+)
+
+_UPD_AUTH_CONSUME_STMT = (
+    update(AuthorizationRow)
+    .where(
+        AuthorizationRow.token_id == bindparam("b_token_id"),
+        AuthorizationRow.consumed_at.is_(None),
+    )
+    .values(consumed_at=bindparam("consumed_ts"))
+)
+
+_SEL_HOLDINGS_STMT = (
+    select(HoldingRow.instrument_id, HoldingRow.quantity, HoldingRow.cost_basis_dirty_price)
+    .where(HoldingRow.client_id == bindparam("b_client_id"), HoldingRow.quantity > 0.0)
+    .order_by(HoldingRow.instrument_id)
+)
+
+_UPD_PORT_AFTER_STMT = (
+    update(PortfolioRow)
+    .where(PortfolioRow.client_id == bindparam("b_client_id"))
+    .values(
+        portfolio_version=bindparam("portfolio_version"),
+        sim_session=bindparam("sim_session"),
+        cash_balance=bindparam("cash_balance"),
+        accrued_interest_breakdown=bindparam("accrued_interest_breakdown"),
+        nav=bindparam("nav"),
+        peak_nav=bindparam("peak_nav"),
+        hhi=bindparam("hhi"),
+        duration=bindparam("duration"),
+        liquidity_ratio=bindparam("liquidity_ratio"),
+        rolling_drawdown=bindparam("rolling_drawdown"),
+    )
+)
+
+_DEL_HOLDINGS_STMT = delete(HoldingRow).where(HoldingRow.client_id == bindparam("b_client_id"))
 
 
 class UnauthorizedExecutionError(PermissionError):
@@ -188,25 +299,54 @@ class ExecutionSimulator:
         if order.trade_id != token.trade_id or order.pct_id != token.pct_id or order.client_id != token.client_id:
             raise UnauthorizedExecutionError("Order identity does not match AuthorizationToken claims.")
 
+        if session.new or session.dirty or session.deleted:
+            session.flush()
+        conn = session.connection()
+        bind = session.get_bind()
+        is_pg = bind is not None and bind.dialect.name == "postgresql"
+
         # Idempotent execution check: identical (client_id, idempotency_key) acks safely with zero mutation.
-        existing_exec = session.scalar(
-            select(ExecutionRow).where(
-                ExecutionRow.client_id == order.client_id,
-                ExecutionRow.idempotency_key == order.idempotency_key,
+        existing_exec = (
+            conn.execute(
+                _SEL_EXISTING_EXEC_STMT,
+                {"b_client_id": order.client_id, "b_idem": order.idempotency_key},
             )
+            .mappings()
+            .first()
         )
         if existing_exec is not None:
             if (
-                existing_exec.trade_id != order.trade_id
-                or existing_exec.instrument_id != order.instrument_id
-                or abs(existing_exec.quantity - order.quantity) > 1e-9
+                existing_exec["trade_id"] != order.trade_id
+                or existing_exec["instrument_id"] != order.instrument_id
+                or abs(float(existing_exec["quantity"]) - order.quantity) > 1e-9
             ):
                 raise UnauthorizedExecutionError(
                     f"Idempotency key {order.idempotency_key} already bound to a different trade."
                 )
             current_state = self._portfolio_repo.get_portfolio_state(session, order.client_id)
             return ExecutionOutcome(
-                execution=_execution_row_to_domain(existing_exec, order.ref_dirty_price, 0.0),
+                execution=Execution(
+                    execution_id=existing_exec["execution_id"],
+                    order_id=existing_exec["order_id"],
+                    trade_id=existing_exec["trade_id"],
+                    client_id=existing_exec["client_id"],
+                    idempotency_key=existing_exec["idempotency_key"],
+                    sim_session=existing_exec["sim_session"],
+                    action=cast(Any, existing_exec["action"]),
+                    instrument_id=existing_exec["instrument_id"],
+                    quantity=existing_exec["quantity"],
+                    ref_dirty_price=order.ref_dirty_price,
+                    effective_spread_bps=0.0,
+                    fill_price=existing_exec["fill_price"],
+                    fee=existing_exec["fee"],
+                    slippage_cost=existing_exec["slippage_cost"],
+                    cash_before=existing_exec["cash_before"],
+                    cash_after=existing_exec["cash_after"],
+                    realized_pnl=existing_exec["realized_pnl"],
+                    portfolio_version_before=existing_exec["portfolio_version_before"],
+                    portfolio_version_after=existing_exec["portfolio_version_after"],
+                    executed_utc=existing_exec["executed_utc"],
+                ),
                 portfolio_after=current_state,
                 idempotent_replay=True,
                 outbox_event_id="",
@@ -214,45 +354,50 @@ class ExecutionSimulator:
             )
 
         # Lock persisted AuthorizationRow, ProofCarryingTradeRow, PortfolioRow, and active mandate.
-        auth_row = session.scalar(
-            _with_row_lock(select(AuthorizationRow).where(AuthorizationRow.token_id == token.token_id), session)
+        auth_row = (
+            conn.execute(
+                _SEL_AUTH_PG_STMT if is_pg else _SEL_AUTH_STMT,
+                {"b_token_id": token.token_id},
+            )
+            .mappings()
+            .first()
         )
         if auth_row is None:
             raise UnauthorizedExecutionError(f"Unknown AuthorizationToken {token.token_id}.")
-        if auth_row.consumed_at is not None:
+        if auth_row["consumed_at"] is not None:
             raise UnauthorizedExecutionError(f"AuthorizationToken {token.token_id} has already been consumed.")
-        if auth_row.hmac_signature != token.hmac_signature:
+        if auth_row["hmac_signature"] != token.hmac_signature:
             raise UnauthorizedExecutionError("Persisted AuthorizationToken HMAC mismatch.")
-        if order.sim_session > auth_row.expires_at_session:
+        if order.sim_session > auth_row["expires_at_session"]:
             raise UnauthorizedExecutionError(
-                f"AuthorizationToken expired at session {auth_row.expires_at_session} (current={order.sim_session})."
+                f"AuthorizationToken expired at session {auth_row['expires_at_session']} (current={order.sim_session})."
             )
         if (
-            auth_row.pct_id != token.pct_id
-            or auth_row.trade_id != token.trade_id
-            or auth_row.client_id != token.client_id
-            or auth_row.portfolio_version != token.portfolio_version
-            or auth_row.mandate_version != token.mandate_version
-            or auth_row.market_snapshot_id != token.market_snapshot_id
-            or auth_row.payload_sha256 != token.payload_sha256
+            auth_row["pct_id"] != token.pct_id
+            or auth_row["trade_id"] != token.trade_id
+            or auth_row["client_id"] != token.client_id
+            or auth_row["portfolio_version"] != token.portfolio_version
+            or auth_row["mandate_version"] != token.mandate_version
+            or auth_row["market_snapshot_id"] != token.market_snapshot_id
+            or auth_row["payload_sha256"] != token.payload_sha256
         ):
             raise UnauthorizedExecutionError("AuthorizationToken claims do not match persisted authorization record.")
 
-        pct_row = session.scalar(select(ProofCarryingTradeRow).where(ProofCarryingTradeRow.pct_id == token.pct_id))
-        if pct_row is None or pct_row.compliance_status != "APPROVED":
+        pct_row = conn.execute(_SEL_PCT_STMT, {"b_pct_id": token.pct_id}).mappings().first()
+        if pct_row is None or pct_row["compliance_status"] != "APPROVED":
             raise UnauthorizedExecutionError(f"PCT {token.pct_id} is missing or not APPROVED.")
-        if pct_row.payload_sha256 != token.payload_sha256:
+        if pct_row["payload_sha256"] != token.payload_sha256:
             raise UnauthorizedExecutionError("PCT payload_sha256 does not match AuthorizationToken digest.")
         if (
-            pct_row.trade_id != token.trade_id
-            or pct_row.client_id != token.client_id
-            or pct_row.portfolio_version != token.portfolio_version
-            or pct_row.mandate_version != token.mandate_version
-            or pct_row.market_snapshot_id != token.market_snapshot_id
+            pct_row["trade_id"] != token.trade_id
+            or pct_row["client_id"] != token.client_id
+            or pct_row["portfolio_version"] != token.portfolio_version
+            or pct_row["mandate_version"] != token.mandate_version
+            or pct_row["market_snapshot_id"] != token.market_snapshot_id
         ):
             raise UnauthorizedExecutionError("PCT lock claims do not match AuthorizationToken claims.")
 
-        pct_body = pct_row.payload
+        pct_body = pct_row["payload"]
         if (
             pct_body.get("action") != order.action
             or pct_body.get("instrument_id") != order.instrument_id
@@ -260,24 +405,24 @@ class ExecutionSimulator:
         ):
             raise UnauthorizedExecutionError("Order action, instrument_id, or quantity diverges from approved PCT.")
 
-        p_row = session.scalar(
-            _with_row_lock(select(PortfolioRow).where(PortfolioRow.client_id == order.client_id), session)
+        p_row = (
+            conn.execute(
+                _SEL_PORT_PG_STMT if is_pg else _SEL_PORT_STMT,
+                {"b_client_id": order.client_id},
+            )
+            .mappings()
+            .first()
         )
         if p_row is None:
             raise UnauthorizedExecutionError(f"Unknown portfolio for client_id={order.client_id}.")
-        if p_row.portfolio_version != token.portfolio_version:
+        if p_row["portfolio_version"] != token.portfolio_version:
             raise UnauthorizedExecutionError(
-                f"Stale portfolio_version in token ({token.portfolio_version}) vs DB ({p_row.portfolio_version})."
+                f"Stale portfolio_version in token ({token.portfolio_version}) vs DB ({p_row['portfolio_version']})."
             )
 
-        active_mandate_ver = session.scalar(
-            select(ClientMandateRow.mandate_version)
-            .where(
-                ClientMandateRow.client_id == order.client_id,
-                ClientMandateRow.effective_from_session <= order.sim_session,
-            )
-            .order_by(ClientMandateRow.mandate_version.desc())
-            .limit(1)
+        active_mandate_ver = conn.scalar(
+            _SEL_ACTIVE_MANDATE_VER_STMT,
+            {"b_client_id": order.client_id, "b_sim_session": order.sim_session},
         )
         if active_mandate_ver is None or active_mandate_ver != token.mandate_version:
             raise UnauthorizedExecutionError(
@@ -286,19 +431,26 @@ class ExecutionSimulator:
 
         # Atomic single-use token consumption: strictly 1 row updated.
         consumed_ts = utc_now()
-        consume_res = session.execute(
-            update(AuthorizationRow)
-            .where(
-                AuthorizationRow.token_id == token.token_id,
-                AuthorizationRow.consumed_at.is_(None),
-            )
-            .values(consumed_at=consumed_ts)
+        consume_res = conn.execute(
+            _UPD_AUTH_CONSUME_STMT,
+            {"b_token_id": token.token_id, "consumed_ts": consumed_ts},
         )
-        if consume_res.rowcount != 1:  # type: ignore[attr-defined]
+        if consume_res.rowcount != 1:
             raise UnauthorizedExecutionError(f"Single-use consumption failed for AuthorizationToken {token.token_id}.")
 
-        # Resolve instruments, quotes, and current locked portfolio state.
-        portfolio_before = self._portfolio_repo.get_portfolio_state(session, order.client_id)
+        # Resolve instruments, quotes, and current locked portfolio state (reuse locked p_row).
+        h_rows = conn.execute(_SEL_HOLDINGS_STMT, {"b_client_id": order.client_id}).all()
+        portfolio_before = PortfolioState.model_construct(
+            client_id=p_row["client_id"],
+            portfolio_version=p_row["portfolio_version"],
+            sim_session=p_row["sim_session"],
+            cash_balance=p_row["cash_balance"],
+            accrued_interest_breakdown=p_row["accrued_interest_breakdown"],
+            holdings={iid: qty for iid, qty, _ in h_rows},
+            cost_basis={iid: basis for iid, _, basis in h_rows},
+            nav=p_row["nav"],
+            peak_nav=p_row["peak_nav"],
+        )
         inst_map = self._resolve_instruments(session, order, portfolio_before, instruments)
         quote_map = self._resolve_quotes(session, order.sim_session, inst_map, quotes)
 
@@ -335,67 +487,79 @@ class ExecutionSimulator:
         post_metrics = PortfolioValuator.valuate_single(portfolio_after, inst_map, quote_map)
 
         # Persist updated portfolio and holdings atomically inside transaction.
-        p_row.portfolio_version = portfolio_after.portfolio_version
-        p_row.sim_session = order.sim_session
-        p_row.cash_balance = portfolio_after.cash_balance
-        p_row.accrued_interest_breakdown = post_metrics.accrued_interest_breakdown
-        p_row.nav = post_metrics.nav
-        p_row.peak_nav = post_metrics.peak_nav
-        p_row.hhi = post_metrics.hhi
-        p_row.duration = post_metrics.duration
-        p_row.liquidity_ratio = post_metrics.liquidity_ratio
-        p_row.rolling_drawdown = post_metrics.rolling_drawdown
-
-        session.execute(delete(HoldingRow).where(HoldingRow.client_id == order.client_id))
-        for iid, qty in sorted(portfolio_after.holdings.items()):
-            if qty > 0.0:
-                session.add(
-                    HoldingRow(
-                        client_id=order.client_id,
-                        instrument_id=iid,
-                        quantity=qty,
-                        cost_basis_dirty_price=portfolio_after.cost_basis[iid],
-                    )
-                )
-
-        order_row = OrderRow(
-            order_id=order.order_id,
-            trade_id=order.trade_id,
-            pct_id=order.pct_id,
-            client_id=order.client_id,
-            sim_session=order.sim_session,
-            action=order.action,
-            instrument_id=order.instrument_id,
-            quantity=order.quantity,
-            idempotency_key=order.idempotency_key,
-            authorization_token_id=token.token_id,
+        conn.execute(
+            _UPD_PORT_AFTER_STMT,
+            {
+                "b_client_id": order.client_id,
+                "portfolio_version": portfolio_after.portfolio_version,
+                "sim_session": order.sim_session,
+                "cash_balance": portfolio_after.cash_balance,
+                "accrued_interest_breakdown": post_metrics.accrued_interest_breakdown,
+                "nav": post_metrics.nav,
+                "peak_nav": post_metrics.peak_nav,
+                "hhi": post_metrics.hhi,
+                "duration": post_metrics.duration,
+                "liquidity_ratio": post_metrics.liquidity_ratio,
+                "rolling_drawdown": post_metrics.rolling_drawdown,
+            },
         )
-        session.add(order_row)
-        session.flush()
+        if h_rows:
+            conn.execute(_DEL_HOLDINGS_STMT, {"b_client_id": order.client_id})
+        holding_payloads = [
+            {
+                "client_id": order.client_id,
+                "instrument_id": iid,
+                "quantity": qty,
+                "cost_basis_dirty_price": portfolio_after.cost_basis[iid],
+            }
+            for iid, qty in sorted(portfolio_after.holdings.items())
+            if qty > 0.0
+        ]
+        conn = session.connection()
+        if holding_payloads:
+            conn.execute(_INSERT_HOLDING_STMT, holding_payloads)
+
+        conn.execute(
+            _INSERT_ORDER_STMT,
+            {
+                "order_id": order.order_id,
+                "trade_id": order.trade_id,
+                "pct_id": order.pct_id,
+                "client_id": order.client_id,
+                "sim_session": order.sim_session,
+                "action": order.action,
+                "instrument_id": order.instrument_id,
+                "quantity": order.quantity,
+                "idempotency_key": order.idempotency_key,
+                "authorization_token_id": token.token_id,
+            },
+        )
 
         exec_id = uuid4()
         executed_utc = utc_now()
-        exec_row = ExecutionRow(
-            execution_id=exec_id,
-            order_id=order.order_id,
-            trade_id=order.trade_id,
-            client_id=order.client_id,
-            idempotency_key=order.idempotency_key,
-            sim_session=order.sim_session,
-            action=order.action,
-            instrument_id=order.instrument_id,
-            quantity=order.quantity,
-            fill_price=quote_brk.fill_price,
-            fee=quote_brk.fee,
-            slippage_cost=quote_brk.slippage_cost,
-            cash_before=portfolio_before.cash_balance,
-            cash_after=portfolio_after.cash_balance,
-            realized_pnl=realized_pnl,
-            portfolio_version_before=portfolio_before.portfolio_version,
-            portfolio_version_after=portfolio_after.portfolio_version,
-            executed_utc=executed_utc,
+        conn.execute(
+            _INSERT_EXECUTION_STMT,
+            {
+                "execution_id": exec_id,
+                "order_id": order.order_id,
+                "trade_id": order.trade_id,
+                "client_id": order.client_id,
+                "idempotency_key": order.idempotency_key,
+                "sim_session": order.sim_session,
+                "action": order.action,
+                "instrument_id": order.instrument_id,
+                "quantity": order.quantity,
+                "fill_price": quote_brk.fill_price,
+                "fee": quote_brk.fee,
+                "slippage_cost": quote_brk.slippage_cost,
+                "cash_before": portfolio_before.cash_balance,
+                "cash_after": portfolio_after.cash_balance,
+                "realized_pnl": realized_pnl,
+                "portfolio_version_before": portfolio_before.portfolio_version,
+                "portfolio_version_after": portfolio_after.portfolio_version,
+                "executed_utc": executed_utc,
+            },
         )
-        session.add(exec_row)
 
         outbox_id = uuid4()
         outbox_payload: dict[str, Any] = {
@@ -425,6 +589,7 @@ class ExecutionSimulator:
             payload=outbox_payload,
             causation_id=order.trade_id,
             event_id=outbox_id,
+            core_insert=True,
         )
 
         audit_rec = AuditLedger().append(
@@ -436,9 +601,9 @@ class ExecutionSimulator:
             actor="execution_simulator",
             event_type="TRADE_EXECUTED",
             payload=outbox_payload,
+            flush=False,
         )
         rec_hash = audit_rec.record_hash
-        session.flush()
 
         execution = Execution(
             execution_id=exec_id,

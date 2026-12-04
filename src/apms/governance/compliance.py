@@ -7,15 +7,19 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import bindparam, event, insert, select
+from sqlalchemy.orm import ORMExecuteState, Session
 
 from apms.config import Settings, get_settings
 from apms.data.repositories.client_repo import ClientRepository
 from apms.data.repositories.market_repo import MarketRepository
 from apms.data.repositories.portfolio_repo import PortfolioRepository
 from apms.db.models import (
+    ClientMandateRow,
     ComplianceCheckRow,
+    InstrumentPriceRow,
+    InstrumentRow,
+    MarketSnapshotRow,
     ProofCarryingTradeRow,
     utc_now,
 )
@@ -40,6 +44,10 @@ from apms.governance.schemas import (
     ProofCarryingTrade,
 )
 from apms.messaging.outbox import OutboxRepository
+
+_INSERT_PCT_STMT = insert(ProofCarryingTradeRow)
+_INSERT_CHECK_STMT = insert(ComplianceCheckRow)
+_SEL_PCT_EXISTS_STMT = select(ProofCarryingTradeRow.pct_id).where(ProofCarryingTradeRow.pct_id == bindparam("b_pct_id"))
 
 
 @dataclass(frozen=True)
@@ -68,6 +76,50 @@ def _resolve_status(
     if "DEFER" in statuses:
         return "DEFERRED"
     return "APPROVED"
+
+
+_MARKET_CACHE_KEY = "_compliance_market_cache"
+_MANDATE_CACHE_KEY = "_compliance_mandate_cache"
+_MARKET_CACHE_HOOKS_KEY = "_compliance_hooks_installed"
+_MARKET_CACHE_TABLES = frozenset({"instruments", "instrument_prices", "market_snapshots", "client_mandates"})
+_MARKET_CACHE_ORM_TYPES = (InstrumentRow, InstrumentPriceRow, MarketSnapshotRow, ClientMandateRow)
+
+
+def _install_market_cache_hooks(session: Session) -> None:
+    """Install transaction-scoped market/mandate cache invalidation hooks once per Session."""
+    if session.info.get(_MARKET_CACHE_HOOKS_KEY):
+        return
+    session.info[_MARKET_CACHE_HOOKS_KEY] = True
+
+    def _clear_cache(target_session: Session, *_args: object) -> None:
+        target_session.info.pop(_MARKET_CACHE_KEY, None)
+        target_session.info.pop(_MANDATE_CACHE_KEY, None)
+
+    def _on_after_flush(target_session: Session, _flush_context: object) -> None:
+        if _MARKET_CACHE_KEY not in target_session.info and _MANDATE_CACHE_KEY not in target_session.info:
+            return
+        if any(
+            isinstance(obj, _MARKET_CACHE_ORM_TYPES)
+            for group in (target_session.new, target_session.dirty, target_session.deleted)
+            for obj in group
+        ):
+            target_session.info.pop(_MARKET_CACHE_KEY, None)
+            target_session.info.pop(_MANDATE_CACHE_KEY, None)
+
+    def _on_do_orm_execute(execute_state: ORMExecuteState) -> None:
+        if _MARKET_CACHE_KEY not in execute_state.session.info and _MANDATE_CACHE_KEY not in execute_state.session.info:
+            return
+        if execute_state.is_insert or execute_state.is_update or execute_state.is_delete:
+            table_obj = getattr(execute_state.statement, "table", None)
+            table_name = getattr(table_obj, "name", None)
+            if table_name is None or table_name in _MARKET_CACHE_TABLES:
+                execute_state.session.info.pop(_MARKET_CACHE_KEY, None)
+                execute_state.session.info.pop(_MANDATE_CACHE_KEY, None)
+
+    event.listen(session, "after_commit", _clear_cache)
+    event.listen(session, "after_rollback", _clear_cache)
+    event.listen(session, "after_flush", _on_after_flush)
+    event.listen(session, "do_orm_execute", _on_do_orm_execute)
 
 
 class ComplianceEngine:
@@ -110,17 +162,33 @@ class ComplianceEngine:
 
         # 1. Zero-trust DB hydration (ignore caller assertions).
         portfolio_before = self._portfolio_repo.get_portfolio_state(session, pct.client_id)
-        mandate = self._client_repo.get_active_mandate(session, pct.client_id, sim_session)
-        instruments = self._market_repo.list_instruments(session)
-        quotes = self._market_repo.get_quotes_for_session(session, sim_session)
 
-        try:
-            current_snapshot = self._market_repo.get_snapshot(session, sim_session)
-            snapshot_exists = True
-            current_snapshot_id = current_snapshot.snapshot_id
-        except KeyError:
-            snapshot_exists = False
-            current_snapshot_id = pct.market_snapshot_id
+        _install_market_cache_hooks(session)
+        mandate_cache: dict[int, dict[str, Any]] = session.info.setdefault(_MANDATE_CACHE_KEY, {})
+        sess_mandates = mandate_cache.get(sim_session)
+        if sess_mandates is None:
+            sess_mandates = self._client_repo.list_active_mandates_for_session(session, sim_session)
+            mandate_cache[sim_session] = sess_mandates
+        mandate = sess_mandates.get(pct.client_id)
+        if mandate is None:
+            mandate = self._client_repo.get_active_mandate(session, pct.client_id, sim_session)
+
+        market_cache: dict[int, tuple[Any, Any, bool, str]] = session.info.setdefault(_MARKET_CACHE_KEY, {})
+        cached_market = market_cache.get(sim_session)
+        if cached_market is not None:
+            instruments, quotes, snapshot_exists, cached_snapshot_id = cached_market
+            current_snapshot_id = cached_snapshot_id if snapshot_exists else pct.market_snapshot_id
+        else:
+            instruments = self._market_repo.list_instruments(session)
+            quotes = self._market_repo.get_quotes_for_session(session, sim_session)
+            try:
+                current_snapshot = self._market_repo.get_snapshot(session, sim_session)
+                snapshot_exists = True
+                current_snapshot_id = current_snapshot.snapshot_id
+            except KeyError:
+                snapshot_exists = False
+                current_snapshot_id = pct.market_snapshot_id
+            market_cache[sim_session] = (instruments, quotes, snapshot_exists, current_snapshot_id)
 
         # 2. Verify cryptographic PCT integrity (ignores spoofed compliance_status/token on input).
         integrity = verify_pct_integrity(pct)
@@ -205,35 +273,9 @@ class ComplianceEngine:
             policy_check_results=policy_results,
             authorization_token=None,
         )
-        existing_pct = session.scalar(select(ProofCarryingTradeRow).where(ProofCarryingTradeRow.pct_id == pct.pct_id))
-        if existing_pct is None:
-            session.add(
-                ProofCarryingTradeRow(
-                    pct_id=verdict_pct.pct_id,
-                    trade_id=verdict_pct.trade_id,
-                    idempotency_key=verdict_pct.idempotency_key,
-                    client_id=verdict_pct.client_id,
-                    mandate_version=verdict_pct.mandate_version,
-                    portfolio_version=verdict_pct.portfolio_version,
-                    market_snapshot_id=verdict_pct.market_snapshot_id,
-                    policy_version=verdict_pct.policy_version,
-                    deliberation_id=verdict_pct.deliberation_id,
-                    suitability_verification_mode=verdict_pct.suitability_verification_mode,
-                    suitability_report_id=verdict_pct.suitability_report_id,
-                    payload_sha256=verdict_pct.payload_sha256,
-                    compliance_status=verdict_status,
-                    payload=verdict_pct.model_dump(mode="json"),
-                )
-            )
-        else:
-            existing_pct.compliance_status = verdict_status
-            existing_pct.payload = verdict_pct.model_dump(mode="json")
-        session.flush()
-
         issued_token: AuthorizationToken | None = None
         if verdict_status == "APPROVED":
-            issued_token = auth_engine.issue_token(
-                session,
+            issued_token = auth_engine.build_token(
                 pct=verdict_pct,
                 expires_at_session=sim_session + expires_in_sessions,
             )
@@ -243,11 +285,41 @@ class ComplianceEngine:
                 policy_check_results=policy_results,
                 authorization_token=issued_token.hmac_signature,
             )
-            row_for_update = session.scalar(
+
+        conn = session.connection()
+        existing_pct_id = conn.scalar(_SEL_PCT_EXISTS_STMT, {"b_pct_id": pct.pct_id})
+        pct_json = verdict_pct.model_dump(mode="json")
+        if existing_pct_id is None:
+            conn.execute(
+                _INSERT_PCT_STMT,
+                {
+                    "pct_id": verdict_pct.pct_id,
+                    "trade_id": verdict_pct.trade_id,
+                    "idempotency_key": verdict_pct.idempotency_key,
+                    "client_id": verdict_pct.client_id,
+                    "mandate_version": verdict_pct.mandate_version,
+                    "portfolio_version": verdict_pct.portfolio_version,
+                    "market_snapshot_id": verdict_pct.market_snapshot_id,
+                    "policy_version": verdict_pct.policy_version,
+                    "deliberation_id": verdict_pct.deliberation_id,
+                    "suitability_verification_mode": verdict_pct.suitability_verification_mode,
+                    "suitability_report_id": verdict_pct.suitability_report_id,
+                    "payload_sha256": verdict_pct.payload_sha256,
+                    "compliance_status": verdict_status,
+                    "payload": pct_json,
+                },
+            )
+        else:
+            existing_pct = session.scalar(
                 select(ProofCarryingTradeRow).where(ProofCarryingTradeRow.pct_id == pct.pct_id)
             )
-            if row_for_update is not None:
-                row_for_update.payload = verdict_pct.model_dump(mode="json")
+            assert existing_pct is not None
+            existing_pct.compliance_status = verdict_status
+            existing_pct.payload = pct_json
+            session.flush()
+
+        if issued_token is not None:
+            auth_engine.persist_token(session, issued_token, flush=False)
 
         check_id = uuid4()
         checked_utc = utc_now()
@@ -264,19 +336,20 @@ class ComplianceEngine:
             recomputed_counterfactual=recomputed_cf,
             checked_utc=checked_utc,
         )
-        session.add(
-            ComplianceCheckRow(
-                check_id=check_id,
-                pct_id=verdict_pct.pct_id,
-                trade_id=verdict_pct.trade_id,
-                client_id=verdict_pct.client_id,
-                policy_version=cfg.policy_version,
-                compliance_status=verdict_status,
-                digest_valid=digest_valid,
-                policy_check_results=[r.model_dump(mode="json") for r in policy_results],
-                reason_codes=reason_codes,
-                checked_utc=checked_utc,
-            )
+        conn.execute(
+            _INSERT_CHECK_STMT,
+            {
+                "check_id": check_id,
+                "pct_id": verdict_pct.pct_id,
+                "trade_id": verdict_pct.trade_id,
+                "client_id": verdict_pct.client_id,
+                "policy_version": cfg.policy_version,
+                "compliance_status": verdict_status,
+                "digest_valid": digest_valid,
+                "policy_check_results": [r.model_dump(mode="json") for r in policy_results],
+                "reason_codes": reason_codes,
+                "checked_utc": checked_utc,
+            },
         )
 
         if record_outbox_and_audit:
@@ -291,7 +364,6 @@ class ComplianceEngine:
                 token=issued_token,
             )
 
-        session.flush()
         return ComplianceDecision(
             pct=verdict_pct,
             compliance_check=check,
@@ -336,6 +408,7 @@ class ComplianceEngine:
             event_type=ev_type,
             payload=outbox_payload,
             causation_id=verdict_pct.trade_id,
+            core_insert=True,
         )
 
         AuditLedger().append(
@@ -347,6 +420,7 @@ class ComplianceEngine:
             actor="compliance_engine",
             event_type=ev_type,
             payload=outbox_payload,
+            flush=False,
         )
 
 
