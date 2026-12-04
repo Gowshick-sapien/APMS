@@ -1,0 +1,252 @@
+{
+  "schema_version": "1.0.0",
+  "events": [
+    {
+      "event_id": "EVT-001",
+      "sim_session": 120,
+      "event_type": "BOND_MATURITY",
+      "target_scope": "INSTRUMENT",
+      "target_id": "INS-MM-01",
+      "parameters": {
+        "par_value": 1000.0,
+        "is_tradable": false
+      },
+      "severity": "INFO"
+    },
+    {
+      "event_id": "EVT-002",
+      "sim_session": 175,
+      "event_type": "STALE_QUOTE_ANOMALY",
+      "target_scope": "INSTRUMENT",
+      "target_id": "INS-CORP-06",
+      "parameters": {
+        "is_stale": true,
+        "quote_as_of_session": 174,
+        "quote_age_sessions": 1
+      },
+      "severity": "MODERATE"
+    },
+    {
+      "event_id": "EVT-003",
+      "sim_session": 176,
+      "event_type": "STALE_QUOTE_CLEARED",
+      "target_scope": "INSTRUMENT",
+      "target_id": "INS-CORP-06",
+      "parameters": {
+        "is_stale": false,
+        "quote_as_of_session": 176,
+        "quote_age_sessions": 0
+      },
+      "severity": "INFO"
+    },
+    {
+      "event_id": "EVT-004",
+      "sim_session": 180,
+      "event_type": "MANDATE_UPDATE",
+      "target_scope": "CLIENT",
+      "target_id": "CLT-025",
+      "parameters": {
+        "mandate_version": 2,
+        "max_equity_exposure": 0.3
+      },
+      "severity": "MODERATE"
+    },
+    {
+      "event_id": "EVT-005",
+      "sim_session": 215,
+      "event_type": "RATE_HIKE",
+      "target_scope": "MACRO",
+      "target_id": "ALL_RATES",
+      "parameters": {
+        "delta_bps": 75.0,
+        "policy_rate_delta": 0.0075,
+        "yield_2y_delta": 0.00675,
+        "yield_10y_delta": 0.004875
+      },
+      "severity": "HIGH"
+    },
+    {
+      "event_id": "EVT-006",
+      "sim_session": 240,
+      "event_type": "BOND_MATURITY",
+      "target_scope": "INSTRUMENT",
+      "target_id": "INS-GOV-01",
+      "parameters": {
+        "par_value": 1000.0,
+        "is_tradable": false
+      },
+      "severity": "INFO"
+    },
+    {
+      "event_id": "EVT-007",
+      "sim_session": 245,
+      "event_type": "CREDIT_DOWNGRADE",
+      "target_scope": "ISSUER",
+      "target_id": "ISS-FIN-B",
+      "parameters": {
+        "notch_delta": 1,
+        "oas_jump_bps": 45.0,
+        "instrument_updates": {
+          "INS-CORP-04": {
+            "previous_rating": "AA",
+            "new_rating": "A",
+            "previous_tier": 2,
+            "new_tier": 3
+          },
+          "INS-CORP-07": {
+            "previous_rating": "A",
+            "new_rating": "BBB",
+            "previous_tier": 3,
+            "new_tier": 4
+          }
+        }
+      },
+      "severity": "HIGH"
+    },
+    {
+      "event_id": "EVT-008",
+      "sim_session": 265,
+      "event_type": "RATE_HIKE",
+      "target_scope": "MACRO",
+      "target_id": "ALL_RATES",
+      "parameters": {
+        "delta_bps": 50.0,
+        "policy_rate_delta": 0.005,
+        "yield_2y_delta": 0.0045,
+        "yield_10y_delta": 0.00325
+      },
+      "severity": "HIGH"
+    },
+    {
+      "event_id": "EVT-009",
+      "sim_session": 300,
+      "event_type": "MANDATE_UPDATE",
+      "target_scope": "CLIENT",
+      "target_id": "CLT-015",
+      "parameters": {
+        "mandate_version": 2,
+        "max_duration": 3.5,
+        "min_liquidity_ratio": 0.22
+      },
+      "severity": "MODERATE"
+    },
+    {
+      "event_id": "EVT-010",
+      "sim_session": 320,
+      "event_type": "CREDIT_DOWNGRADE",
+      "target_scope": "ISSUER",
+      "target_id": "ISS-ENG-B",
+      "parameters": {
+        "notch_delta": 1,
+        "oas_jump_bps": 220.0,
+        "event_liq_mult": 1.5,
+        "instrument_updates": {
+          "INS-CORP-08": {
+            "previous_rating": "BBB",
+            "new_rating": "BB",
+            "previous_tier": 4,
+            "new_tier": 5
+          },
+          "INS-CORP-09": {
+            "previous_rating": "BBB",
+            "new_rating": "BB",
+            "previous_tier": 4,
+            "new_tier": 5
+          }
+        }
+      },
+      "severity": "CRITICAL"
+    },
+    {
+      "event_id": "EVT-011",
+      "sim_session": 330,
+      "event_type": "SECTOR_SHOCK",
+      "target_scope": "SECTOR",
+      "target_id": "INFRASTRUCTURE,ENERGY",
+      "parameters": {
+        "sectors": [
+          "INFRASTRUCTURE",
+          "ENERGY"
+        ],
+        "spread_shock_bps": 140.0
+      },
+      "severity": "HIGH"
+    },
+    {
+      "event_id": "EVT-012",
+      "sim_session": 340,
+      "event_type": "TRADING_SUSPENSION",
+      "target_scope": "INSTRUMENT",
+      "target_id": "INS-CORP-10",
+      "parameters": {
+        "is_tradable": false,
+        "liquidity_factor": 0.0
+      },
+      "severity": "CRITICAL"
+    },
+    {
+      "event_id": "EVT-013",
+      "sim_session": 343,
+      "event_type": "SUSPENSION_LIFTED",
+      "target_scope": "INSTRUMENT",
+      "target_id": "INS-CORP-10",
+      "parameters": {
+        "is_tradable": true
+      },
+      "severity": "INFO"
+    },
+    {
+      "event_id": "EVT-014",
+      "sim_session": 360,
+      "event_type": "BOND_MATURITY",
+      "target_scope": "INSTRUMENT",
+      "target_id": "INS-CORP-01",
+      "parameters": {
+        "par_value": 1000.0,
+        "is_tradable": false
+      },
+      "severity": "INFO"
+    },
+    {
+      "event_id": "EVT-015",
+      "sim_session": 365,
+      "event_type": "ISSUER_DEFAULT",
+      "target_scope": "ISSUER",
+      "target_id": "ISS-INF-B",
+      "parameters": {
+        "target_instrument_id": "INS-CORP-14",
+        "new_rating": "D",
+        "new_tier": 10,
+        "recovery_rate": 0.45,
+        "is_tradable": false
+      },
+      "severity": "CRITICAL"
+    },
+    {
+      "event_id": "EVT-016",
+      "sim_session": 385,
+      "event_type": "STALE_QUOTE_ANOMALY",
+      "target_scope": "INSTRUMENT",
+      "target_id": "INS-CORP-12",
+      "parameters": {
+        "is_stale": true,
+        "quote_as_of_session": 384,
+        "quote_age_sessions": 1
+      },
+      "severity": "MODERATE"
+    },
+    {
+      "event_id": "EVT-017",
+      "sim_session": 386,
+      "event_type": "STALE_QUOTE_CLEARED",
+      "target_scope": "INSTRUMENT",
+      "target_id": "INS-CORP-12",
+      "parameters": {
+        "is_stale": false,
+        "quote_as_of_session": 386,
+        "quote_age_sessions": 0
+      },
+      "severity": "INFO"
+    }
+  ]
+}
