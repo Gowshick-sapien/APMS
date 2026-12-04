@@ -1,0 +1,67 @@
+{
+  "data_schema_version": "1.0.0",
+  "generator_version": "1.0.0",
+  "config_sha256": "cadb8851d86efe3f1192f6e5fb05f0b8da24386e5c56718d367c1a57650c2efd",
+  "root_seed": 20261203,
+  "derived_sub_seeds": {
+    "INSTRUMENT": 15900201023535513162,
+    "CLIENT": 978192080091179947,
+    "PORTFOLIO": 1225832410757864142,
+    "MARKET_FACTOR": 15896467500297117026,
+    "IDIOSYNCRATIC": 4385544896863132615,
+    "EVENT": 9905398458225860449,
+    "SCENARIO": 13453492933341443579
+  },
+  "counts": {
+    "clients": 50,
+    "mandates": 52,
+    "issuers": 13,
+    "instruments": 36,
+    "macro_rows": 501,
+    "quote_rows": 18036,
+    "events": 17,
+    "scenarios": 0
+  },
+  "artifacts": {
+    "instruments/instruments_v1.json": {
+      "path": "datasets/instruments/instruments_v1.json",
+      "sha256": "0c1904c9075ab3e779c8cb65f4205817e11f01cb624ca27a6802942362010987",
+      "bytes": 35252
+    },
+    "clients/clients_v1.json": {
+      "path": "datasets/clients/clients_v1.json",
+      "sha256": "b249331f99e2e050d5738e6e608eb6d8a03f1abe3496276c33086661c712e69f",
+      "bytes": 62558
+    },
+    "clients/initial_portfolios_v1.json": {
+      "path": "datasets/clients/initial_portfolios_v1.json",
+      "sha256": "cb28a8b40bf40eb026613f768520247813dd85b5affa0ac7aa6411e4341e6b70",
+      "bytes": 26270
+    },
+    "market/macro_snapshots_v1.parquet": {
+      "path": "datasets/market/macro_snapshots_v1.parquet",
+      "sha256": "545e468ce0ac73007e2202f8a8d2587c08a00e48004fe2083c8ebf48d9d04ae5",
+      "bytes": 41624
+    },
+    "market/instrument_quotes_v1.parquet": {
+      "path": "datasets/market/instrument_quotes_v1.parquet",
+      "sha256": "1bb9ff6cce3ea7f9e3c59386330b0c4c65ee352cda3776e3788dedf54028df55",
+      "bytes": 1152110
+    },
+    "market/market_events_v1.json": {
+      "path": "datasets/market/market_events_v1.json",
+      "sha256": "93f7b83e683dedbfa2e0141c1747fec0ad1ab6427f27f928d856b4258189a87f",
+      "bytes": 6228
+    }
+  },
+  "dataset_content_sha256": "06ae59a8f08cc0b9c7d8414ed76c99f376e93e2e03c16de6348869149725637a",
+  "validation_summary": {
+    "structural": "PASS",
+    "financial": "PASS",
+    "statistical": "PASS",
+    "temporal": "PASS",
+    "cross_domain": "PASS",
+    "accounting": "PASS"
+  },
+  "generated_utc": "2026-12-04T06:15:37Z"
+}
