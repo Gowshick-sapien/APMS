@@ -14,6 +14,7 @@ from apms.data.generator.config import (
     build_business_calendar,
     load_generator_config,
 )
+from apms.data.generator.instruments import build_and_write_instruments
 from apms.governance.schemas import canonical_json_dumps
 
 
@@ -71,12 +72,31 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=Path("datasets"),
         help="Root directory where versioned dataset artifacts will be emitted.",
     )
+    parser.add_argument(
+        "--stage",
+        choices=("plan", "instruments"),
+        default="plan",
+        help="Execution stage: validate plan (D1.1) or generate instruments catalog (D1.2).",
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
+    if args.stage == "instruments":
+        catalog, sha = build_and_write_instruments(
+            args.config,
+            args.output_dir / "instruments" / "instruments_v1.json",
+        )
+        out = {
+            "stage": "instruments",
+            "issuers": len(catalog.issuers),
+            "instruments": len(catalog.instruments),
+            "instruments_sha256": sha,
+        }
+        print(json.dumps(out, indent=2, sort_keys=True))
+        return 0
     summary = inspect_generator_plan(args.config)
     print(json.dumps(summary, indent=2, sort_keys=True))
     return 0
