@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 from apms.config import get_settings
 from apms.data.repositories.portfolio_repo import PortfolioRepository
 from apms.db.models import (
-    AuditLedgerRow,
     AuthorizationRow,
     ClientMandateRow,
     ExecutionRow,
@@ -40,13 +39,11 @@ from apms.financial.schemas import (
     PortfolioState,
     Sector,
 )
+from apms.governance.audit_ledger import GENESIS_AUDIT_HASH, AuditLedger
 from apms.governance.schemas import (
     AuthorizationToken,
-    compute_audit_record_hash,
     verify_authorization_hmac,
 )
-
-GENESIS_AUDIT_HASH = "0" * 64
 
 
 class UnauthorizedExecutionError(PermissionError):
@@ -441,40 +438,17 @@ class ExecutionSimulator:
             )
         )
 
-        last_audit = session.scalar(
-            _with_row_lock(
-                select(AuditLedgerRow)
-                .where(AuditLedgerRow.simulation_run_id == simulation_run_id)
-                .order_by(AuditLedgerRow.sequence_no.desc())
-                .limit(1),
-                session,
-            )
+        audit_rec = AuditLedger().append(
+            session,
+            simulation_run_id=simulation_run_id,
+            sim_session=order.sim_session,
+            sim_date=sim_date,
+            client_id=order.client_id,
+            actor="execution_simulator",
+            event_type="TRADE_EXECUTED",
+            payload=outbox_payload,
         )
-        prev_hash = last_audit.record_hash if last_audit is not None else GENESIS_AUDIT_HASH
-        audit_payload: dict[str, Any] = {
-            "simulation_run_id": simulation_run_id,
-            "sim_session": order.sim_session,
-            "sim_date": sim_date,
-            "client_id": order.client_id,
-            "actor": "execution_simulator",
-            "event_type": "TRADE_EXECUTED",
-            **outbox_payload,
-        }
-        rec_hash = compute_audit_record_hash(prev_hash, audit_payload)
-        session.add(
-            AuditLedgerRow(
-                event_id=uuid4(),
-                simulation_run_id=simulation_run_id,
-                sim_session=order.sim_session,
-                sim_date=sim_date,
-                client_id=order.client_id,
-                actor="execution_simulator",
-                event_type="TRADE_EXECUTED",
-                event_payload=audit_payload,
-                prev_hash=prev_hash,
-                record_hash=rec_hash,
-            )
-        )
+        rec_hash = audit_rec.record_hash
         session.flush()
 
         execution = Execution(

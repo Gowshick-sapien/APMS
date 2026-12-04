@@ -15,13 +15,13 @@ from apms.data.repositories.client_repo import ClientRepository
 from apms.data.repositories.market_repo import MarketRepository
 from apms.data.repositories.portfolio_repo import PortfolioRepository
 from apms.db.models import (
-    AuditLedgerRow,
     ComplianceCheckRow,
     OutboxEventRow,
     ProofCarryingTradeRow,
     utc_now,
 )
 from apms.financial.portfolio import PortfolioValuator
+from apms.governance.audit_ledger import GENESIS_AUDIT_HASH, AuditLedger
 from apms.governance.authorization import AuthorizationEngine
 from apms.governance.counterfactual import CounterfactualEvaluator
 from apms.governance.policies import (
@@ -39,10 +39,7 @@ from apms.governance.schemas import (
     GovernanceComplianceStatus,
     PolicyEvaluationRecord,
     ProofCarryingTrade,
-    compute_audit_record_hash,
 )
-
-GENESIS_AUDIT_HASH = "0" * 64
 
 
 @dataclass(frozen=True)
@@ -353,36 +350,15 @@ class ComplianceEngine:
             )
         )
 
-        last_audit = session.scalar(
-            select(AuditLedgerRow)
-            .where(AuditLedgerRow.simulation_run_id == simulation_run_id)
-            .order_by(AuditLedgerRow.sequence_no.desc())
-            .limit(1)
-        )
-        prev_hash = last_audit.record_hash if last_audit is not None else GENESIS_AUDIT_HASH
-        audit_payload: dict[str, Any] = {
-            "simulation_run_id": simulation_run_id,
-            "sim_session": sim_session,
-            "sim_date": sim_date,
-            "client_id": verdict_pct.client_id,
-            "actor": "compliance_engine",
-            "event_type": ev_type,
-            **outbox_payload,
-        }
-        rec_hash = compute_audit_record_hash(prev_hash, audit_payload)
-        session.add(
-            AuditLedgerRow(
-                event_id=uuid4(),
-                simulation_run_id=simulation_run_id,
-                sim_session=sim_session,
-                sim_date=sim_date,
-                client_id=verdict_pct.client_id,
-                actor="compliance_engine",
-                event_type=ev_type,
-                event_payload=audit_payload,
-                prev_hash=prev_hash,
-                record_hash=rec_hash,
-            )
+        AuditLedger().append(
+            session,
+            simulation_run_id=simulation_run_id,
+            sim_session=sim_session,
+            sim_date=sim_date,
+            client_id=verdict_pct.client_id,
+            actor="compliance_engine",
+            event_type=ev_type,
+            payload=outbox_payload,
         )
 
 
