@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from uuid import uuid4
 
+from apms.deliberation.challenge import deduplicate_challenges
 from apms.deliberation.schemas import (
     Challenge,
     ChallengeCategory,
@@ -119,7 +120,7 @@ class ChallengerAgent:
                 constraints=["POL-008", "POL-011"],
                 action="DEFER",
             )
-            return self._deduplicate(challenges), None
+            return deduplicate_challenges(challenges), None
 
         if quote.is_stale or quote.quote_age_sessions > self._max_staleness_sessions:
             _add(
@@ -387,7 +388,7 @@ class ChallengerAgent:
                     alt_qty=alt_qty,
                 )
 
-        return self._deduplicate(challenges), cf
+        return deduplicate_challenges(challenges), cf
 
     @staticmethod
     def _find_superior_peer(
@@ -429,17 +430,6 @@ class ChallengerAgent:
                 if best is None or cand_score > best[0]:
                     best = (cand_score, cand, cq)
         return None if best is None else (best[1], best[2])
-
-    @staticmethod
-    def _deduplicate(challenges: list[Challenge]) -> list[Challenge]:
-        seen: set[tuple[ChallengeCategory, tuple[str, ...]]] = set()
-        deduped: list[Challenge] = []
-        for ch in challenges:
-            key = (ch.category, tuple(sorted(ch.affected_constraints)))
-            if key not in seen:
-                seen.add(key)
-                deduped.append(ch)
-        return deduped
 
 
 __all__ = ["ALLOWED_TOOLS", "ChallengerAgent"]
