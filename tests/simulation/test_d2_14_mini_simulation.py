@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import ast
+import os
+import subprocess
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -29,7 +32,8 @@ from apms.db.models import (
 from apms.db.session import create_db_engine, create_session_factory
 from apms.financial.schemas import Instrument, MarketEvent, RegimeType
 from apms.governance.audit_ledger import verify_audit_chain
-from apms.messaging.event_bus import InMemoryEventBus
+from apms.messaging.event_bus import EventBus, InMemoryEventBus
+from apms.messaging.kafka_producer import KafkaEventBus
 from apms.simulation.clock import SimulationClock, build_weekday_calendar
 from apms.simulation.engine import SimulationEngine, SimulationRunSummary
 from apms.simulation.events import DiscreteEventDispatcher
@@ -202,11 +206,17 @@ def _build_events() -> list[MarketEvent]:
     ]
 
 
-def _seed_mini_db(tmp_path: Path, db_name: str) -> tuple[sessionmaker[Session], SimulationEngine, InMemoryEventBus]:
+def _seed_engine_on_url(
+    db_url: str,
+    *,
+    bus: EventBus | None = None,
+    create_schema: bool = True,
+) -> tuple[sessionmaker[Session], SimulationEngine, EventBus]:
     from apms.simulation.market import ProceduralMarketFeed
 
-    db_engine = create_db_engine(f"sqlite+pysqlite:///{tmp_path / db_name}")
-    Base.metadata.create_all(db_engine)
+    db_engine = create_db_engine(db_url)
+    if create_schema:
+        Base.metadata.create_all(db_engine)
     session_factory = create_session_factory(db_engine)
 
     clock = SimulationClock(start_date=date(2025, 1, 1), max_session=150)
@@ -223,7 +233,7 @@ def _seed_mini_db(tmp_path: Path, db_name: str) -> tuple[sessionmaker[Session], 
         regime_schedule=regime_schedule,
     )
     dispatcher = DiscreteEventDispatcher(_build_events())
-    bus = InMemoryEventBus()
+    active_bus: EventBus = InMemoryEventBus() if bus is None else bus
     settings = Settings(
         authorization_hmac_secret=TEST_HMAC_SECRET,
         max_execution_staleness_sessions=0,
@@ -524,10 +534,16 @@ def _seed_mini_db(tmp_path: Path, db_name: str) -> tuple[sessionmaker[Session], 
         clock=clock,
         market_feed=feed,
         event_dispatcher=dispatcher,
-        event_bus=bus,
+        event_bus=active_bus,
         settings=settings,
     )
-    return session_factory, engine, bus
+    return session_factory, engine, active_bus
+
+
+def _seed_mini_db(tmp_path: Path, db_name: str) -> tuple[sessionmaker[Session], SimulationEngine, InMemoryEventBus]:
+    sf, eng, bus = _seed_engine_on_url(f"sqlite+pysqlite:///{tmp_path / db_name}")
+    assert isinstance(bus, InMemoryEventBus)
+    return sf, eng, bus
 
 
 def test_clock_weekday_calendar_and_events_dispatcher() -> None:
@@ -652,3 +668,46 @@ def test_ast_boundary_no_data_generator_imports() -> None:
                     assert not alias.name.startswith("apms.data.generator"), f"Forbidden import in {py_file.name}"
             elif isinstance(node, ast.ImportFrom) and node.module is not None:
                 assert not node.module.startswith("apms.data.generator"), f"Forbidden import in {py_file.name}"
+
+
+@pytest.mark.skipif(
+    not os.environ.get("APMS_TEST_POSTGRES_URL") or not os.environ.get("APMS_TEST_KAFKA_BOOTSTRAP"),
+    reason="Set APMS_TEST_POSTGRES_URL and APMS_TEST_KAFKA_BOOTSTRAP for live PostgreSQL 16 + Kafka simulation.",
+)
+@pytest.mark.asyncio
+async def test_live_postgresql_16_and_kafka_mini_simulation() -> None:
+    pg_url = os.environ["APMS_TEST_POSTGRES_URL"]
+    kafka_bootstrap = os.environ["APMS_TEST_KAFKA_BOOTSTRAP"]
+
+    env = os.environ.copy()
+    env["DATABASE_URL"] = pg_url
+    subprocess.run([sys.executable, "-m", "alembic", "downgrade", "base"], env=env, check=False, capture_output=True)
+    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], env=env, check=True, capture_output=True)
+
+    bus = KafkaEventBus(bootstrap_servers=kafka_bootstrap)
+    session_factory, engine, _ = _seed_engine_on_url(pg_url, bus=bus, create_schema=False)
+    try:
+        summary = await engine.run(simulation_run_id="SIM-D214-PG-KAFKA", num_sessions=12)
+        assert summary.sessions_executed == 12
+        assert summary.audit_chain_valid is True
+        assert summary.max_nav_conservation_error < 1e-6
+        assert summary.total_corporate_actions > 0
+        assert summary.total_executed_trades > 0
+
+        with session_factory() as db:
+            pending_outbox = db.scalar(
+                select(func.count())
+                .select_from(OutboxEventRow)
+                .where(OutboxEventRow.simulation_run_id == "SIM-D214-PG-KAFKA")
+                .where(OutboxEventRow.published_at.is_(None))
+            )
+            assert pending_outbox == 0
+            snap_count = db.scalar(
+                select(func.count())
+                .select_from(PortfolioDailySnapshotRow)
+                .where(PortfolioDailySnapshotRow.simulation_run_id == "SIM-D214-PG-KAFKA")
+            )
+            assert snap_count == 5 * 12
+            assert verify_audit_chain(db, "SIM-D214-PG-KAFKA") is True
+    finally:
+        await bus.stop()
