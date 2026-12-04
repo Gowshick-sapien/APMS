@@ -8,6 +8,7 @@ from typing import Any, Literal, cast
 from uuid import uuid4
 
 from langgraph.graph import END, START, StateGraph
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from apms.agents.adjudicator import DecisionAdjudicatorAgent
@@ -17,6 +18,7 @@ from apms.agents.market_analyst import MarketAnalystAgent
 from apms.agents.portfolio_manager import PortfolioManagerAgent
 from apms.agents.risk_suitability import RiskSuitabilityAnalyst
 from apms.config import Settings, get_settings
+from apms.db.models import DeliberationRow
 from apms.deliberation.evidence import EvidenceRegistry
 from apms.deliberation.schemas import (
     AdjudicationResult,
@@ -410,6 +412,26 @@ class PCAPWorkflowRunner:
             )
 
             if run_context.db_session is not None:
+                if (
+                    run_context.db_session.scalar(
+                        select(DeliberationRow).where(DeliberationRow.deliberation_id == pct.deliberation_id)
+                    )
+                    is None
+                ):
+                    run_context.db_session.add(
+                        DeliberationRow(
+                            deliberation_id=pct.deliberation_id,
+                            simulation_run_id=state["simulation_run_id"],
+                            client_id=run_context.portfolio.client_id,
+                            sim_session=run_context.snapshot.sim_session,
+                            mandate_version=run_context.mandate.mandate_version,
+                            snapshot_id=run_context.snapshot.snapshot_id,
+                            deliberation_level=2 if state["deliberation_level"] == 2 else 1,
+                            trigger_codes=list(state["trigger_codes"]),
+                            outcome=adj.outcome,
+                        )
+                    )
+                    run_context.db_session.flush()
                 decision = self._compliance.evaluate_and_authorize(
                     run_context.db_session,
                     pct=pct,
