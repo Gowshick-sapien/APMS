@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 from datetime import datetime
 from typing import Any, Literal
@@ -66,6 +67,52 @@ def compute_audit_record_hash(prev_hash: str, event_payload: dict[str, Any]) -> 
     """Compute chained SHA-256 audit hash matching APMS_Solution_Specification Section 9.3."""
     material = f"{prev_hash}|{canonical_json_dumps(event_payload)}".encode()
     return hashlib.sha256(material).hexdigest()
+
+
+def compute_authorization_hmac(
+    *,
+    secret: str,
+    token_id: UUID,
+    pct_id: UUID,
+    payload_sha256: str,
+    trade_id: UUID,
+    client_id: str,
+    portfolio_version: int,
+    mandate_version: int,
+    market_snapshot_id: str,
+    expires_at_session: int,
+) -> str:
+    """Compute canonical HMAC-SHA256 signature binding an AuthorizationToken to state claims."""
+    claims = {
+        "token_id": str(token_id),
+        "pct_id": str(pct_id),
+        "payload_sha256": payload_sha256,
+        "trade_id": str(trade_id),
+        "client_id": client_id,
+        "portfolio_version": portfolio_version,
+        "mandate_version": mandate_version,
+        "market_snapshot_id": market_snapshot_id,
+        "expires_at_session": expires_at_session,
+    }
+    message = canonical_json_dumps(claims).encode("utf-8")
+    return hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
+
+
+def verify_authorization_hmac(token: AuthorizationToken, secret: str) -> bool:
+    """Constant-time verification of AuthorizationToken HMAC-SHA256 signature."""
+    expected = compute_authorization_hmac(
+        secret=secret,
+        token_id=token.token_id,
+        pct_id=token.pct_id,
+        payload_sha256=token.payload_sha256,
+        trade_id=token.trade_id,
+        client_id=token.client_id,
+        portfolio_version=token.portfolio_version,
+        mandate_version=token.mandate_version,
+        market_snapshot_id=token.market_snapshot_id,
+        expires_at_session=token.expires_at_session,
+    )
+    return hmac.compare_digest(token.hmac_signature, expected)
 
 
 class PolicyEvaluationRecord(BaseModel):
