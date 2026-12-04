@@ -365,11 +365,12 @@ def test_challenger_catches_misleading_pm_claims_and_finds_peer_substitute() -> 
     assert rev_prop is not None
     assert rev_prop.version == 2
     assert rev_prop.instrument_id == "INS-CORP-02"
+    assert rev_prop.action != "HOLD"
 
     cf_rev = CounterfactualEvaluator.evaluate(
         portfolio,
         rev_prop.action,
-        rev_prop.instrument_id or "",
+        rev_prop.instrument_id,
         rev_prop.quantity,
         instruments,
         quotes,
