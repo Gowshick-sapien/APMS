@@ -16,6 +16,7 @@ from apms.data.generator.config import (
     load_generator_config,
 )
 from apms.data.generator.instruments import build_and_write_instruments
+from apms.data.generator.market import build_and_write_market
 from apms.data.generator.portfolios import build_and_write_initial_portfolios
 from apms.governance.schemas import canonical_json_dumps
 
@@ -76,9 +77,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--stage",
-        choices=("plan", "instruments", "clients"),
+        choices=("plan", "instruments", "clients", "market"),
         default="plan",
-        help="Execution stage: validate plan (D1.1), instruments (D1.2), or clients & Day-0 portfolios (D1.3).",
+        help="Execution stage: validate plan (D1.1), instruments (D1.2), clients (D1.3), or market series (D1.4).",
     )
     return parser
 
@@ -99,6 +100,27 @@ def main(argv: list[str] | None = None) -> int:
         }
         print(json.dumps(out, indent=2, sort_keys=True))
         return 0
+    if args.stage == "market":
+        inst_path = args.output_dir / "instruments" / "instruments_v1.json"
+        macro_path = args.output_dir / "market" / "macro_snapshots_v1.parquet"
+        quotes_path = args.output_dir / "market" / "instrument_quotes_v1.parquet"
+        events_path = args.output_dir / "market" / "market_events_v1.json"
+        macro_rows, quote_rows, events, hashes = build_and_write_market(
+            args.config,
+            inst_path,
+            macro_path,
+            quotes_path,
+            events_path,
+        )
+        out = {
+            "stage": "market",
+            "macro_rows": len(macro_rows),
+            "quote_rows": len(quote_rows),
+            "events": len(events),
+            **hashes,
+        }
+        print(json.dumps(out, indent=2, sort_keys=True))
+        return 0
     if args.stage == "clients":
         inst_path = args.output_dir / "instruments" / "instruments_v1.json"
         clients_path = args.output_dir / "clients" / "clients_v1.json"
@@ -112,6 +134,27 @@ def main(argv: list[str] | None = None) -> int:
             "portfolios": len(port_file.portfolios),
             "clients_sha256": c_sha,
             "initial_portfolios_sha256": p_sha,
+        }
+        print(json.dumps(out, indent=2, sort_keys=True))
+        return 0
+    if args.stage == "market":
+        inst_path = args.output_dir / "instruments" / "instruments_v1.json"
+        macro_path = args.output_dir / "market" / "macro_snapshots_v1.parquet"
+        quotes_path = args.output_dir / "market" / "instrument_quotes_v1.parquet"
+        events_path = args.output_dir / "market" / "market_events_v1.json"
+        macro_rows, quote_rows, events, hashes = build_and_write_market(
+            args.config,
+            inst_path,
+            macro_path,
+            quotes_path,
+            events_path,
+        )
+        out = {
+            "stage": "market",
+            "macro_rows": len(macro_rows),
+            "quote_rows": len(quote_rows),
+            "events": len(events),
+            **hashes,
         }
         print(json.dumps(out, indent=2, sort_keys=True))
         return 0
