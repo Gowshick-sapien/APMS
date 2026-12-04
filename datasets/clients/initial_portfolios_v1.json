@@ -1,0 +1,1015 @@
+{
+  "schema_version": "1.0.0",
+  "portfolios": [
+    {
+      "client_id": "CLT-001",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 8097000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 8097000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-002",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 21131000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 21131000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-003",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 65.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 21337835.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-02",
+          "quantity": 32931.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 24631000.0,
+      "day0_liquidity_ratio": 0.966576,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-004",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 6100000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 6100000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-005",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 19502000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 19502000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-006",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 18796000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 18796000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-007",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 14088000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 14088000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-008",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 20566000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 20566000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-009",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 14518000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 14518000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-010",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 21674000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 21674000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-011",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 9833000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 9833000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-012",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 21911000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 21911000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-013",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 19.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 7723981.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 22450.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 9969000.0,
+      "day0_liquidity_ratio": 0.9437,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-014",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.130455,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 19001599.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-CORP-08",
+          "quantity": 757.0,
+          "cost_basis_dirty_price": 1045.443685
+        }
+      ],
+      "day0_nav": 19793000.0,
+      "day0_liquidity_ratio": 0.970012,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-015",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 15.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 3468985.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 10100.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 4479000.0,
+      "day0_liquidity_ratio": 0.943626,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-016",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 58.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 11642142.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-02",
+          "quantity": 29928.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 14635000.0,
+      "day0_liquidity_ratio": 0.948876,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-017",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 9971000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 9971000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-018",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 75.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 10774725.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 32002.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 13975000.0,
+      "day0_liquidity_ratio": 0.942751,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-019",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 6534000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 6534000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-020",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 56.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 5392244.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-02",
+          "quantity": 14637.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 6856000.0,
+      "day0_liquidity_ratio": 0.946627,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-021",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 6535000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 6535000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-022",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 11277000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 11277000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-023",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 18.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 17753982.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 99390.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 27693000.0,
+      "day0_liquidity_ratio": 0.910275,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-024",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.130455,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 12215899.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-CORP-08",
+          "quantity": 757.0,
+          "cost_basis_dirty_price": 1045.443685
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 67997.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 19807000.0,
+      "day0_liquidity_ratio": 0.884209,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-025",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 80.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 12106920.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 87670.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 20874000.0,
+      "day0_liquidity_ratio": 0.895001,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-026",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 79.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 9309921.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 42140.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 13524000.0,
+      "day0_liquidity_ratio": 0.922101,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-027",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 32.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 2132368.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 14436.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 3576000.0,
+      "day0_liquidity_ratio": 0.899077,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-028",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 66.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 20403834.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 87611.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 29165000.0,
+      "day0_liquidity_ratio": 0.924901,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-029",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 60.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 19451340.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-03",
+          "quantity": 102136.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 29665000.0,
+      "day0_liquidity_ratio": 0.913926,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-030",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 33.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 6824967.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 42240.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 11049000.0,
+      "day0_liquidity_ratio": 0.904426,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-031",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 89.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 19082111.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 102118.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 29294000.0,
+      "day0_liquidity_ratio": 0.912851,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-032",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 36.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 10412464.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 69445.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 17357000.0,
+      "day0_liquidity_ratio": 0.899976,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-033",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 29.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 5863771.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 39222.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 9786000.0,
+      "day0_liquidity_ratio": 0.899801,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-034",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 75.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 7054825.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 57511.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 12806000.0,
+      "day0_liquidity_ratio": 0.887726,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-035",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 65.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 4033135.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 81148.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 12148000.0,
+      "day0_liquidity_ratio": 0.833001,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-036",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 50.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 2958950.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 52330.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 8192000.0,
+      "day0_liquidity_ratio": 0.840302,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-037",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 14.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 4958786.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 84542.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 13413000.0,
+      "day0_liquidity_ratio": 0.842425,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-038",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 77.91898,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 3989215.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-CORP-14",
+          "quantity": 380.0,
+          "cost_basis_dirty_price": 1058.176529
+        },
+        {
+          "instrument_id": "INS-EETF-04",
+          "quantity": 56646.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 10056000.0,
+      "day0_liquidity_ratio": 0.829184,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-039",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 96.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 5230704.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-04",
+          "quantity": 95202.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 14751000.0,
+      "day0_liquidity_ratio": 0.838652,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-040",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 21.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 5784779.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-04",
+          "quantity": 71972.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 12982000.0,
+      "day0_liquidity_ratio": 0.8614,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-041",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 27.026405,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 5442685.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-CORP-14",
+          "quantity": 555.0,
+          "cost_basis_dirty_price": 1058.176529
+        },
+        {
+          "instrument_id": "INS-EETF-04",
+          "quantity": 87760.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 14806000.0,
+      "day0_liquidity_ratio": 0.822068,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-042",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 22.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 465178.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 9808.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 1446000.0,
+      "day0_liquidity_ratio": 0.830429,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-043",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 20.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 4474780.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-01",
+          "quantity": 69492.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 11424000.0,
+      "day0_liquidity_ratio": 0.847925,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-044",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 71.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 4432129.0,
+          "cost_basis_dirty_price": 1.0
+        },
+        {
+          "instrument_id": "INS-EETF-04",
+          "quantity": 71068.0,
+          "cost_basis_dirty_price": 100.0
+        }
+      ],
+      "day0_nav": 11539000.0,
+      "day0_liquidity_ratio": 0.846027,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-045",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 8509000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 8509000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-046",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 27376000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 27376000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-047",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 20676000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 20676000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-048",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 34938000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 34938000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-049",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 27414000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 27414000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    },
+    {
+      "client_id": "CLT-050",
+      "portfolio_version": 1,
+      "sim_session": 0,
+      "cash_balance": 0.0,
+      "accrued_interest_breakdown": 0.0,
+      "holdings": [
+        {
+          "instrument_id": "INS-CASH-02",
+          "quantity": 31144000.0,
+          "cost_basis_dirty_price": 1.0
+        }
+      ],
+      "day0_nav": 31144000.0,
+      "day0_liquidity_ratio": 1.0,
+      "day0_compliance_status": "PASS"
+    }
+  ]
+}
