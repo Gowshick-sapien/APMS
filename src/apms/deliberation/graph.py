@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from langgraph.graph import END, START, StateGraph
 from sqlalchemy import select
@@ -18,12 +18,21 @@ from apms.agents.market_analyst import MarketAnalystAgent
 from apms.agents.portfolio_manager import PortfolioManagerAgent
 from apms.agents.risk_suitability import RiskSuitabilityAnalyst
 from apms.config import Settings, get_settings
-from apms.db.models import DeliberationRow
+from apms.db.models import (
+    AdjudicationRow,
+    ChallengeResponseRow,
+    ChallengeRow,
+    ClaimAssessmentRow,
+    DeliberationRow,
+    EvidenceRecordRow,
+    ProposalRow,
+)
 from apms.deliberation.evidence import EvidenceRegistry
 from apms.deliberation.schemas import (
     AdjudicationResult,
     InvestmentProposal,
     MarketAssessment,
+    StructuredClaim,
 )
 from apms.deliberation.state import DeliberationState
 from apms.financial.risk import TickMarketRiskSnapshot
@@ -346,6 +355,142 @@ class PCAPWorkflowRunner:
                 "status": "SUITABILITY_ASSESSED",
             }
 
+        def _persist_pcap_trace(
+            state: DeliberationState,
+            *,
+            adj: AdjudicationResult,
+            v1: InvestmentProposal,
+            v2: InvestmentProposal | None,
+        ) -> None:
+            db = run_context.db_session
+            if db is None:
+                return
+            if (
+                db.scalar(select(DeliberationRow).where(DeliberationRow.deliberation_id == adj.deliberation_id))
+                is not None
+            ):
+                return
+
+            db.add(
+                DeliberationRow(
+                    deliberation_id=adj.deliberation_id,
+                    simulation_run_id=state["simulation_run_id"],
+                    client_id=run_context.portfolio.client_id,
+                    sim_session=run_context.snapshot.sim_session,
+                    mandate_version=run_context.mandate.mandate_version,
+                    snapshot_id=run_context.snapshot.snapshot_id,
+                    deliberation_level=2 if state["deliberation_level"] == 2 else 1,
+                    trigger_codes=list(state["trigger_codes"]),
+                    outcome=adj.outcome,
+                )
+            )
+            db.flush()
+
+            seen_proposals: set[UUID] = set()
+            claims_by_id: dict[str, StructuredClaim] = {}
+            for prop in state["proposal_history"]:
+                for claim in prop.supporting_claims:
+                    claims_by_id[claim.claim_id] = claim
+                if prop.proposal_id in seen_proposals:
+                    continue
+                seen_proposals.add(prop.proposal_id)
+                cf_prop = cf_by_version.get(prop.version)
+                db.add(
+                    ProposalRow(
+                        proposal_id=prop.proposal_id,
+                        deliberation_id=adj.deliberation_id,
+                        version=prop.version,
+                        client_id=prop.client_id,
+                        action=prop.action,
+                        instrument_id=prop.instrument_id,
+                        quantity=prop.quantity,
+                        estimated_price=prop.estimated_price,
+                        payload={
+                            **prop.model_dump(mode="json"),
+                            "counterfactual": cf_prop.model_dump(mode="json") if cf_prop is not None else None,
+                        },
+                    )
+                )
+            db.flush()
+
+            seen_challenges: set[UUID] = set()
+            for ch in state["challenges"]:
+                if ch.challenge_id in seen_challenges:
+                    continue
+                seen_challenges.add(ch.challenge_id)
+                db.add(
+                    ChallengeRow(
+                        challenge_id=ch.challenge_id,
+                        deliberation_id=adj.deliberation_id,
+                        proposal_id=ch.proposal_id,
+                        category=ch.category,
+                        severity=ch.severity,
+                        recommended_action=ch.recommended_action,
+                        payload=ch.model_dump(mode="json"),
+                    )
+                )
+            db.flush()
+
+            for resp in state["responses"]:
+                if resp.challenge_id not in seen_challenges:
+                    continue
+                db.add(
+                    ChallengeResponseRow(
+                        deliberation_id=adj.deliberation_id,
+                        challenge_id=resp.challenge_id,
+                        response_type=resp.response_type,
+                        unresolved=resp.unresolved,
+                        payload=resp.model_dump(mode="json"),
+                    )
+                )
+
+            for ev_rec in registry.all_records().values():
+                db.add(
+                    EvidenceRecordRow(
+                        evidence_id=ev_rec.evidence_id,
+                        deliberation_id=adj.deliberation_id,
+                        source_type=ev_rec.source_type,
+                        freshness_age_sessions=ev_rec.freshness_age_sessions,
+                        payload_digest=ev_rec.payload_digest,
+                        metrics=dict(ev_rec.metrics),
+                    )
+                )
+
+            accepted_set = set(adj.accepted_claim_ids)
+            for claim_id, score in adj.claim_scores.items():
+                claim_obj = claims_by_id.get(claim_id)
+                db.add(
+                    ClaimAssessmentRow(
+                        deliberation_id=adj.deliberation_id,
+                        claim_id=claim_id,
+                        source_agent=claim_obj.source_agent if claim_obj is not None else "portfolio_manager",
+                        evidence_score=float(score),
+                        accepted=claim_id in accepted_set,
+                        score_breakdown={"composite_score": float(score)},
+                    )
+                )
+
+            cf_v1 = cf_by_version.get(v1.version)
+            cf_v2 = cf_by_version.get(v2.version) if v2 is not None else None
+            suit = state["suitability_report"]
+            db.add(
+                AdjudicationRow(
+                    deliberation_id=adj.deliberation_id,
+                    proposal_id=adj.proposal_id,
+                    outcome=adj.outcome,
+                    selected_proposal_version=adj.selected_proposal_version,
+                    requires_governance_review=adj.requires_governance_review,
+                    decision_rationale=adj.decision_rationale,
+                    payload={
+                        **adj.model_dump(mode="json"),
+                        "counterfactual_v1": cf_v1.model_dump(mode="json") if cf_v1 is not None else None,
+                        "counterfactual_v2": cf_v2.model_dump(mode="json") if cf_v2 is not None else None,
+                        "suitability_report": suit.model_dump(mode="json") if suit is not None else None,
+                    },
+                )
+            )
+            db.flush()
+
         def node_adjudicate(state: DeliberationState) -> dict[str, Any]:
             history = state["proposal_history"]
             v1 = history[0]
@@ -368,6 +513,7 @@ class PCAPWorkflowRunner:
                     evidence_ids=list(v1.evidence_ids),
                     requires_governance_review=False,
                 )
+                _persist_pcap_trace(state, adj=adj, v1=v1, v2=None)
                 return {
                     "adjudication": adj,
                     "compliance_status": "REJECTED",
@@ -386,6 +532,7 @@ class PCAPWorkflowRunner:
                 evidence_records=registry,
                 max_staleness_sessions=self._settings.max_execution_staleness_sessions,
             )
+            _persist_pcap_trace(state, adj=adj, v1=v1, v2=v2)
             return {
                 "adjudication": adj,
                 "status": f"ADJUDICATED_{adj.outcome}",

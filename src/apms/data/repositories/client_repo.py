@@ -91,6 +91,19 @@ class ClientRepository:
             raise KeyError(f"No active mandate found for client_id={client_id} at session={sim_session}.")
         return _row_to_mandate(row)
 
+    def list_active_mandates_for_session(self, session: Session, sim_session: int) -> dict[str, ClientMandate]:
+        """Resolve the active mandate for every client on or before sim_session in a single query."""
+        rows = session.scalars(
+            select(ClientMandateRow)
+            .where(ClientMandateRow.effective_from_session <= sim_session)
+            .order_by(ClientMandateRow.client_id, ClientMandateRow.mandate_version.desc())
+        ).all()
+        active: dict[str, ClientMandate] = {}
+        for row in rows:
+            if row.client_id not in active:
+                active[row.client_id] = _row_to_mandate(row)
+        return active
+
     def get_mandate_version(self, session: Session, client_id: str, mandate_version: int) -> ClientMandate:
         """Fetch an exact immutable historical mandate version."""
         row = session.scalar(

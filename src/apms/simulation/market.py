@@ -66,16 +66,60 @@ class MarketDataFeed(Protocol):
 
 
 class DatabaseMarketFeed:
-    """Reads frozen pre-committed session snapshots & quotes directly via MarketRepository."""
+    """Reads frozen pre-committed session snapshots & quotes directly via MarketRepository with bulk caching."""
 
-    def __init__(self) -> None:
+    is_db_backed: bool = True
+
+    def __init__(self, *, cache: bool = True) -> None:
         self._repo = MarketRepository()
+        self._cache_enabled = cache
+        self._base_instruments: dict[str, Instrument] | None = None
+        self._snapshots_by_session: dict[int, MarketSnapshot] | None = None
+        self._quotes_by_session: dict[int, dict[str, InstrumentQuote]] | None = None
+
+    def _ensure_loaded(self, session: Session) -> None:
+        if self._cache_enabled and self._base_instruments is not None:
+            return
+        self._base_instruments = self._repo.list_instruments(session)
+        self._snapshots_by_session = self._repo.list_all_snapshots(session)
+        self._quotes_by_session = self._repo.list_all_quotes_by_session(session)
+
+    @staticmethod
+    def _instruments_for_quotes(
+        base_instruments: Mapping[str, Instrument],
+        quotes: Mapping[str, InstrumentQuote],
+    ) -> dict[str, Instrument]:
+        updated: dict[str, Instrument] = {}
+        for iid, inst in base_instruments.items():
+            q = quotes.get(iid)
+            if q is None or (
+                q.credit_rating == inst.credit_rating
+                and q.credit_tier == inst.credit_tier
+                and q.is_tradable == inst.is_tradable
+                and q.defaulted == inst.defaulted
+            ):
+                updated[iid] = inst
+            else:
+                updated[iid] = inst.model_copy(
+                    update={
+                        "credit_rating": q.credit_rating,
+                        "credit_tier": q.credit_tier,
+                        "is_tradable": q.is_tradable,
+                        "defaulted": q.defaulted,
+                    }
+                )
+        return updated
 
     def load_baseline(self, session: Session) -> MarketTickData:
+        self._ensure_loaded(session)
+        assert self._base_instruments is not None
+        assert self._snapshots_by_session is not None
+        assert self._quotes_by_session is not None
+        quotes0 = self._quotes_by_session[0]
         return MarketTickData(
-            snapshot=self._repo.get_snapshot(session, 0),
-            instruments=self._repo.list_instruments(session),
-            quotes=self._repo.get_quotes_for_session(session, 0),
+            snapshot=self._snapshots_by_session[0],
+            instruments=self._instruments_for_quotes(self._base_instruments, quotes0),
+            quotes=quotes0,
         )
 
     def advance_session(
@@ -87,10 +131,15 @@ class DatabaseMarketFeed:
         event_delta: PreMarketEventDelta,
     ) -> MarketTickData:
         _ = sim_date, event_delta
+        self._ensure_loaded(session)
+        assert self._base_instruments is not None
+        assert self._snapshots_by_session is not None
+        assert self._quotes_by_session is not None
+        quotes_t = self._quotes_by_session[sim_session]
         return MarketTickData(
-            snapshot=self._repo.get_snapshot(session, sim_session),
-            instruments=self._repo.list_instruments(session),
-            quotes=self._repo.get_quotes_for_session(session, sim_session),
+            snapshot=self._snapshots_by_session[sim_session],
+            instruments=self._instruments_for_quotes(self._base_instruments, quotes_t),
+            quotes=quotes_t,
         )
 
 

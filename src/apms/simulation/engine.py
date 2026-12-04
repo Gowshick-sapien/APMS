@@ -72,78 +72,95 @@ class SimulationRunSummary:
     session_summaries: list[SessionStepSummary]
 
 
-def _sync_market_tick_to_db(session: Session, tick: MarketTickData, delta: PreMarketEventDelta) -> None:
-    """Ensure current session MarketSnapshotRow and InstrumentPriceRows exist in DB for ComplianceEngine."""
-    snap = tick.snapshot
-    existing_snap = session.scalar(select(MarketSnapshotRow).where(MarketSnapshotRow.snapshot_id == snap.snapshot_id))
-    if existing_snap is None:
-        session.add(
-            MarketSnapshotRow(
-                snapshot_id=snap.snapshot_id,
-                sim_session=snap.sim_session,
-                sim_date=snap.sim_date,
-                regime=snap.regime,
-                split_tag=snap.split_tag,
-                policy_rate_pct=snap.policy_rate_pct,
-                yield_2y_pct=snap.yield_2y_pct,
-                yield_10y_pct=snap.yield_10y_pct,
-                credit_spread_bbb_bps=snap.credit_spread_bbb_bps,
-                equity_index_level=snap.equity_index_level,
-                market_stress_index=snap.market_stress_index,
-            )
+def _sync_market_tick_to_db(
+    session: Session,
+    tick: MarketTickData,
+    delta: PreMarketEventDelta,
+    *,
+    sync_market_rows: bool = True,
+    extra_changed_iids: set[str] | None = None,
+) -> None:
+    """Ensure current session MarketSnapshotRow, InstrumentPriceRows, and delta InstrumentRows match session t."""
+    if sync_market_rows:
+        snap = tick.snapshot
+        existing_snap = session.scalar(
+            select(MarketSnapshotRow).where(MarketSnapshotRow.snapshot_id == snap.snapshot_id)
         )
-        session.flush()
-
-    for iid, q in tick.quotes.items():
-        existing_q = session.scalar(
-            select(InstrumentPriceRow).where(
-                InstrumentPriceRow.sim_session == q.sim_session,
-                InstrumentPriceRow.instrument_id == iid,
-            )
-        )
-        if existing_q is None:
+        if existing_snap is None:
             session.add(
-                InstrumentPriceRow(
-                    sim_session=q.sim_session,
-                    instrument_id=iid,
-                    snapshot_id=q.snapshot_id,
-                    clean_price=q.clean_price,
-                    accrued_interest=q.accrued_interest,
-                    dirty_price=q.dirty_price,
-                    coupon_cash_paid=q.coupon_cash_paid,
-                    principal_or_recovery_paid=q.principal_or_recovery_paid,
-                    default_recovery_ref_price=q.default_recovery_ref_price,
-                    daily_return=q.daily_return,
-                    yield_to_maturity=q.yield_to_maturity,
-                    credit_rating=q.credit_rating,
-                    credit_tier=q.credit_tier,
-                    credit_spread_bps=q.credit_spread_bps,
-                    modified_duration=q.modified_duration,
-                    convexity=q.convexity,
-                    effective_spread_bps=q.effective_spread_bps,
-                    liquidity_factor=q.liquidity_factor,
-                    quote_as_of_session=q.quote_as_of_session,
-                    quote_age_sessions=q.quote_age_sessions,
-                    is_tradable=q.is_tradable,
-                    defaulted=q.defaulted,
-                    is_stale=q.is_stale,
+                MarketSnapshotRow(
+                    snapshot_id=snap.snapshot_id,
+                    sim_session=snap.sim_session,
+                    sim_date=snap.sim_date,
+                    regime=snap.regime,
+                    split_tag=snap.split_tag,
+                    policy_rate_pct=snap.policy_rate_pct,
+                    yield_2y_pct=snap.yield_2y_pct,
+                    yield_10y_pct=snap.yield_10y_pct,
+                    credit_spread_bbb_bps=snap.credit_spread_bbb_bps,
+                    equity_index_level=snap.equity_index_level,
+                    market_stress_index=snap.market_stress_index,
                 )
             )
+            session.flush()
+
+        for iid, q in tick.quotes.items():
+            existing_q = session.scalar(
+                select(InstrumentPriceRow).where(
+                    InstrumentPriceRow.sim_session == q.sim_session,
+                    InstrumentPriceRow.instrument_id == iid,
+                )
+            )
+            if existing_q is None:
+                session.add(
+                    InstrumentPriceRow(
+                        sim_session=q.sim_session,
+                        instrument_id=iid,
+                        snapshot_id=q.snapshot_id,
+                        clean_price=q.clean_price,
+                        accrued_interest=q.accrued_interest,
+                        dirty_price=q.dirty_price,
+                        coupon_cash_paid=q.coupon_cash_paid,
+                        principal_or_recovery_paid=q.principal_or_recovery_paid,
+                        default_recovery_ref_price=q.default_recovery_ref_price,
+                        daily_return=q.daily_return,
+                        yield_to_maturity=q.yield_to_maturity,
+                        credit_rating=q.credit_rating,
+                        credit_tier=q.credit_tier,
+                        credit_spread_bps=q.credit_spread_bps,
+                        modified_duration=q.modified_duration,
+                        convexity=q.convexity,
+                        effective_spread_bps=q.effective_spread_bps,
+                        liquidity_factor=q.liquidity_factor,
+                        quote_as_of_session=q.quote_as_of_session,
+                        quote_age_sessions=q.quote_age_sessions,
+                        is_tradable=q.is_tradable,
+                        defaulted=q.defaulted,
+                        is_stale=q.is_stale,
+                    )
+                )
 
     # Sync discrete rating/suspension/default attributes to InstrumentRow master table.
-    for iid in (
+    delta_iids = (
         delta.rating_changes.keys()
         | delta.suspend_instruments
         | delta.unsuspend_instruments
         | delta.default_instruments
-    ):
-        inst = tick.instruments.get(iid)
-        row = session.scalar(select(InstrumentRow).where(InstrumentRow.instrument_id == iid))
-        if inst is not None and row is not None:
-            row.credit_rating = inst.credit_rating
-            row.credit_tier = inst.credit_tier
-            row.is_tradable = inst.is_tradable
-            row.defaulted = inst.defaulted
+        | (extra_changed_iids or set())
+    )
+    if delta_iids:
+        rows_by_id = {
+            r.instrument_id: r
+            for r in session.scalars(select(InstrumentRow).where(InstrumentRow.instrument_id.in_(delta_iids))).all()
+        }
+        for iid in delta_iids:
+            inst = tick.instruments.get(iid)
+            row = rows_by_id.get(iid)
+            if inst is not None and row is not None:
+                row.credit_rating = inst.credit_rating
+                row.credit_tier = inst.credit_tier
+                row.is_tradable = inst.is_tradable
+                row.defaulted = inst.defaulted
     session.flush()
 
 
@@ -189,6 +206,7 @@ class SimulationEngine:
         self._settled_default_or_maturity: set[str] = set()
         self._return_history: list[list[float]] = []
         self._last_review_session: dict[str, int] = {}
+        self._last_instrument_flags: dict[str, tuple[str | None, int | None, bool, bool]] = {}
 
     async def step_session(self, *, simulation_run_id: str) -> SessionStepSummary:
         """Execute one complete session t in strict 1..14 step order."""
@@ -208,6 +226,10 @@ class SimulationEngine:
                 base_tick = self._market_feed.load_baseline(db)
                 self._prev_regime = base_tick.snapshot.regime
                 self._prev_dirty_prices = {iid: q.dirty_price for iid, q in base_tick.quotes.items()}
+                self._last_instrument_flags = {
+                    iid: (inst.credit_rating, inst.credit_tier, inst.is_tradable, inst.defaulted)
+                    for iid, inst in base_tick.instruments.items()
+                }
                 for iid in base_tick.instruments:
                     self._last_coupon_dates[iid] = self._clock.date_for(0)
 
@@ -235,7 +257,19 @@ class SimulationEngine:
                 sim_date=sim_date,
                 event_delta=delta,
             )
-            _sync_market_tick_to_db(db, tick, delta)
+            changed_iids: set[str] = set()
+            for iid, inst in tick.instruments.items():
+                cur_flags = (inst.credit_rating, inst.credit_tier, inst.is_tradable, inst.defaulted)
+                if self._last_instrument_flags.get(iid) != cur_flags:
+                    changed_iids.add(iid)
+                    self._last_instrument_flags[iid] = cur_flags
+            _sync_market_tick_to_db(
+                db,
+                tick,
+                delta,
+                sync_market_rows=not getattr(self._market_feed, "is_db_backed", False),
+                extra_changed_iids=changed_iids,
+            )
 
             instruments = tick.instruments
             quotes = tick.quotes
@@ -353,11 +387,8 @@ class SimulationEngine:
                 ):
                     self._settled_default_or_maturity.add(iid)
 
-            # Step 7: Resolve active versioned mandates on session t.
-            mandates = {
-                p.client_id: self._client_repo.get_active_mandate(db, p.client_id, sim_session)
-                for p in updated_portfolios
-            }
+            # Step 7: Resolve active versioned mandates on session t in a single query.
+            mandates = self._client_repo.list_active_mandates_for_session(db, sim_session)
             for cid in delta.mandate_update_clients:
                 if cid in mandates:
                     self._audit.append(
@@ -381,6 +412,7 @@ class SimulationEngine:
             # Reconcile universal return identity against session t-1 before trades.
             coupon_map = {iid: q.coupon_cash_paid for iid, q in quotes.items()}
             prin_map = {iid: q.principal_or_recovery_paid for iid, q in quotes.items()}
+            portfolio_rows_by_cid = {row.client_id: row for row in db.scalars(select(PortfolioRow)).all()}
             for pre_st, post_st, m in zip(portfolios, refreshed_states, tick_metrics, strict=True):
                 assert_universal_return_reconciliation(
                     nav_before=pre_st.nav,
@@ -393,7 +425,7 @@ class SimulationEngine:
                     tolerance=1e-2,
                 )
                 # Keep DB PortfolioRow cash/nav/peak_nav/metrics in lock-step before ComplianceEngine reads DB.
-                p_row = db.scalar(select(PortfolioRow).where(PortfolioRow.client_id == post_st.client_id))
+                p_row = portfolio_rows_by_cid.get(post_st.client_id)
                 if p_row is not None:
                     p_row.sim_session = sim_session
                     p_row.cash_balance = post_st.cash_balance

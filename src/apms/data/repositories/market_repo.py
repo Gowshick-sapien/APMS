@@ -117,6 +117,26 @@ class MarketRepository:
             market_stress_index=row.market_stress_index,
         )
 
+    def list_all_snapshots(self, session: Session) -> dict[int, MarketSnapshot]:
+        """Bulk-load all persisted MarketSnapshotRows keyed by sim_session."""
+        rows = session.scalars(select(MarketSnapshotRow).order_by(MarketSnapshotRow.sim_session)).all()
+        return {
+            row.sim_session: MarketSnapshot(
+                snapshot_id=row.snapshot_id,
+                sim_session=row.sim_session,
+                sim_date=row.sim_date,
+                regime=cast(RegimeType, row.regime),
+                split_tag=cast(SplitTag, row.split_tag),
+                policy_rate_pct=row.policy_rate_pct,
+                yield_2y_pct=row.yield_2y_pct,
+                yield_10y_pct=row.yield_10y_pct,
+                credit_spread_bbb_bps=row.credit_spread_bbb_bps,
+                equity_index_level=row.equity_index_level,
+                market_stress_index=row.market_stress_index,
+            )
+            for row in rows
+        }
+
     def get_quotes_for_session(self, session: Session, sim_session: int) -> dict[str, InstrumentQuote]:
         rows = session.scalars(
             select(InstrumentPriceRow)
@@ -125,9 +145,37 @@ class MarketRepository:
         ).all()
         return {r.instrument_id: _row_to_quote(r) for r in rows}
 
+    def list_all_quotes_by_session(self, session: Session) -> dict[int, dict[str, InstrumentQuote]]:
+        """Bulk-load all persisted InstrumentPriceRows grouped by sim_session -> instrument_id."""
+        rows = session.scalars(
+            select(InstrumentPriceRow).order_by(InstrumentPriceRow.sim_session, InstrumentPriceRow.instrument_id)
+        ).all()
+        by_session: dict[int, dict[str, InstrumentQuote]] = {}
+        for row in rows:
+            by_session.setdefault(row.sim_session, {})[row.instrument_id] = _row_to_quote(row)
+        return by_session
+
     def get_events_for_session(self, session: Session, sim_session: int) -> list[MarketEvent]:
         rows = session.scalars(
             select(MarketEventRow).where(MarketEventRow.sim_session == sim_session).order_by(MarketEventRow.event_id)
+        ).all()
+        return [
+            MarketEvent(
+                event_id=r.event_id,
+                sim_session=r.sim_session,
+                event_type=cast(EventType, r.event_type),
+                target_scope=cast(EventScope, r.target_scope),
+                target_id=r.target_id,
+                parameters=dict(r.parameters),
+                severity=cast(SeverityLevel, r.severity),
+            )
+            for r in rows
+        ]
+
+    def list_all_events(self, session: Session) -> list[MarketEvent]:
+        """Bulk-load all discrete MarketEventRows ordered chronologically."""
+        rows = session.scalars(
+            select(MarketEventRow).order_by(MarketEventRow.sim_session, MarketEventRow.event_id)
         ).all()
         return [
             MarketEvent(
