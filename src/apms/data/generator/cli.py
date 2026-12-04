@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from apms.data.generator.clients import build_and_write_clients
 from apms.data.generator.config import (
     DEFAULT_CONFIG_PATH,
     SeedOrchestrator,
@@ -15,6 +16,7 @@ from apms.data.generator.config import (
     load_generator_config,
 )
 from apms.data.generator.instruments import build_and_write_instruments
+from apms.data.generator.portfolios import build_and_write_initial_portfolios
 from apms.governance.schemas import canonical_json_dumps
 
 
@@ -74,9 +76,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--stage",
-        choices=("plan", "instruments"),
+        choices=("plan", "instruments", "clients"),
         default="plan",
-        help="Execution stage: validate plan (D1.1) or generate instruments catalog (D1.2).",
+        help="Execution stage: validate plan (D1.1), instruments (D1.2), or clients & Day-0 portfolios (D1.3).",
     )
     return parser
 
@@ -94,6 +96,22 @@ def main(argv: list[str] | None = None) -> int:
             "issuers": len(catalog.issuers),
             "instruments": len(catalog.instruments),
             "instruments_sha256": sha,
+        }
+        print(json.dumps(out, indent=2, sort_keys=True))
+        return 0
+    if args.stage == "clients":
+        inst_path = args.output_dir / "instruments" / "instruments_v1.json"
+        clients_path = args.output_dir / "clients" / "clients_v1.json"
+        port_path = args.output_dir / "clients" / "initial_portfolios_v1.json"
+        clients_file, c_sha = build_and_write_clients(args.config, inst_path, clients_path)
+        port_file, p_sha = build_and_write_initial_portfolios(args.config, inst_path, clients_path, port_path)
+        out = {
+            "stage": "clients",
+            "clients": len(clients_file.clients),
+            "mandates": len(clients_file.mandates),
+            "portfolios": len(port_file.portfolios),
+            "clients_sha256": c_sha,
+            "initial_portfolios_sha256": p_sha,
         }
         print(json.dumps(out, indent=2, sort_keys=True))
         return 0
