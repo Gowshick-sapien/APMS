@@ -1,3 +1,37 @@
+# Existing workspace-specific ignores
 /local
 TheProjectIdeation.md
 The_Governing_Doc.md
+
+# Python & Packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Testing, Linting & Type-Check Caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Environment & Local Scratch Databases
+.env
+*.db
+*.sqlite
+*.sqlite3
+
+# Frontend Dependencies & Build Output
+src/frontend/node_modules/
+src/frontend/dist/
+
+# OS & Editor Artifacts
+.DS_Store
+Thumbs.db
