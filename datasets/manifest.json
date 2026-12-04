@@ -20,7 +20,7 @@
     "macro_rows": 501,
     "quote_rows": 18036,
     "events": 17,
-    "scenarios": 0
+    "scenarios": 24
   },
   "artifacts": {
     "instruments/instruments_v1.json": {
@@ -52,9 +52,14 @@
       "path": "datasets/market/market_events_v1.json",
       "sha256": "93f7b83e683dedbfa2e0141c1747fec0ad1ab6427f27f928d856b4258189a87f",
       "bytes": 6228
+    },
+    "scenarios/oracle_scenarios_v1.json": {
+      "path": "datasets/scenarios/oracle_scenarios_v1.json",
+      "sha256": "428ad71d239a3dde158b56d2248f8c0addf71cc640c287fbd0e60618aa3ee136",
+      "bytes": 642334
     }
   },
-  "dataset_content_sha256": "06ae59a8f08cc0b9c7d8414ed76c99f376e93e2e03c16de6348869149725637a",
+  "dataset_content_sha256": "a905734ed91233902b136fac5dd3b6f8e257a1307e496431f3ba469bb5c9f89d",
   "validation_summary": {
     "structural": "PASS",
     "financial": "PASS",
@@ -63,5 +68,5 @@
     "cross_domain": "PASS",
     "accounting": "PASS"
   },
-  "generated_utc": "2026-12-04T06:15:37Z"
+  "generated_utc": "2026-12-04T06:25:16Z"
 }
