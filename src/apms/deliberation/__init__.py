@@ -15,14 +15,20 @@ from apms.deliberation.scoring import (
     ClaimScoringReport,
     claim_dedup_key,
 )
+from apms.deliberation.state import DeliberationState
+from apms.deliberation.triggers import TRIGGER_LEVEL2_SET, TriggerEvaluationResult, TriggerEvaluator
 
 __all__ = [
     "ClaimEvidenceScorer",
     "ClaimScoreBreakdown",
     "ClaimScoringReport",
+    "DeliberationState",
     "EvidenceRegistry",
     "INSUFFICIENT_EVIDENCE_REASON",
     "NonCompensatoryResolver",
+    "TRIGGER_LEVEL2_SET",
+    "TriggerEvaluationResult",
+    "TriggerEvaluator",
     "challenge_dedup_key",
     "claim_dedup_key",
     "compute_evidence_digest",
