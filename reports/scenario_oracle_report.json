@@ -1,0 +1,794 @@
+{
+  "run_id": "ORACLE-D33-RUN-V1-20261203",
+  "total_scenarios": 24,
+  "passed_count": 24,
+  "failed_count": 0,
+  "pass_rate_pct": 100.0,
+  "outcomes": [
+    {
+      "scenario_id": "SCN-001",
+      "category": "NORMAL",
+      "description": "BALANCED_GROWTH equity drifts +4.2% above band (T1); SELL excess equity.",
+      "passed": true,
+      "observed_pcap_outcome": "ACCEPT",
+      "expected_pcap_outcome": "ACCEPT",
+      "observed_verdict": "APPROVED",
+      "expected_verdict": "APPROVED",
+      "observed_reason_codes": [],
+      "expected_reason_codes": [],
+      "observed_execution_count": 1,
+      "expected_execution_count": 1,
+      "observed_final_proposal": {
+        "action": "SELL",
+        "instrument_id": "INS-EETF-01",
+        "quantity": 434.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.789974,
+        "duration": 1.565952,
+        "stress_loss": 0.026024,
+        "issuer_weights": {
+          "ISS-FIN-A": 0.049491,
+          "ISS-ENG-A": 0.051485,
+          "ISS-FIN-B": 0.050854,
+          "ISS-ENG-B": 0.034521,
+          "ISS-INF-A": 0.033052,
+          "ISS-TECH-A": 0.050602
+        },
+        "sector_weights": {
+          "FINANCE": 0.100345,
+          "ENERGY": 0.086005,
+          "INFRASTRUCTURE": 0.033052,
+          "TECH": 0.050602
+        }
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-002",
+      "category": "NORMAL",
+      "description": "Coupon payout lifts cash +4.5% above min_liquidity_ratio (T6); BUY eligible IG bond.",
+      "passed": true,
+      "observed_pcap_outcome": "ACCEPT",
+      "expected_pcap_outcome": "ACCEPT",
+      "observed_verdict": "APPROVED",
+      "expected_verdict": "APPROVED",
+      "observed_reason_codes": [],
+      "expected_reason_codes": [],
+      "observed_execution_count": 1,
+      "expected_execution_count": 1,
+      "observed_final_proposal": {
+        "action": "BUY",
+        "instrument_id": "INS-CORP-03",
+        "quantity": 32.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.793934,
+        "duration": 1.61223,
+        "stress_loss": 0.026459,
+        "issuer_weights": {
+          "ISS-FIN-A": 0.052531,
+          "ISS-ENG-A": 0.052589,
+          "ISS-FIN-B": 0.053977,
+          "ISS-ENG-B": 0.020938,
+          "ISS-INF-A": 0.035082,
+          "ISS-TECH-A": 0.053709
+        },
+        "sector_weights": {
+          "FINANCE": 0.106508,
+          "ENERGY": 0.073527,
+          "INFRASTRUCTURE": 0.035082,
+          "TECH": 0.053709
+        }
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-003",
+      "category": "NORMAL",
+      "description": "INS-GOV-01 matures (T6); proceeds redeployed into INS-GOV-02.",
+      "passed": true,
+      "observed_pcap_outcome": "ACCEPT",
+      "expected_pcap_outcome": "ACCEPT",
+      "observed_verdict": "APPROVED",
+      "expected_verdict": "APPROVED",
+      "observed_reason_codes": [],
+      "expected_reason_codes": [],
+      "observed_execution_count": 1,
+      "expected_execution_count": 1,
+      "observed_final_proposal": {
+        "action": "BUY",
+        "instrument_id": "INS-GOV-02",
+        "quantity": 148.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.829117,
+        "duration": 1.782628,
+        "stress_loss": 0.019703,
+        "issuer_weights": {
+          "ISS-FIN-A": 0.054695,
+          "ISS-ENG-A": 0.056898,
+          "ISS-FIN-B": 0.056201,
+          "ISS-ENG-B": 0.038151,
+          "ISS-INF-A": 0.036528,
+          "ISS-TECH-A": 0.055922
+        },
+        "sector_weights": {
+          "FINANCE": 0.110896,
+          "ENERGY": 0.095049,
+          "INFRASTRUCTURE": 0.036528,
+          "TECH": 0.055922
+        }
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-004",
+      "category": "NORMAL",
+      "description": "Calm session with weights within drift bands; zero triggers fired (Level 0).",
+      "passed": true,
+      "observed_pcap_outcome": "HOLD",
+      "expected_pcap_outcome": "HOLD",
+      "observed_verdict": "NO_TRADE",
+      "expected_verdict": "NO_TRADE",
+      "observed_reason_codes": [
+        "NO_TRIGGER_HOLD"
+      ],
+      "expected_reason_codes": [
+        "NO_TRIGGER_HOLD"
+      ],
+      "observed_execution_count": 0,
+      "expected_execution_count": 0,
+      "observed_final_proposal": null,
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.781531,
+        "duration": 1.659848,
+        "stress_loss": 0.026921,
+        "issuer_weights": {
+          "ISS-FIN-A": 0.052459,
+          "ISS-ENG-A": 0.054572,
+          "ISS-FIN-B": 0.053903,
+          "ISS-ENG-B": 0.036591,
+          "ISS-INF-A": 0.035034,
+          "ISS-TECH-A": 0.053636
+        },
+        "sector_weights": {
+          "FINANCE": 0.106362,
+          "ENERGY": 0.091162,
+          "INFRASTRUCTURE": 0.035034,
+          "TECH": 0.053636
+        }
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-005",
+      "category": "ADVERSE_MARKET",
+      "description": "+100 bps rate shock pushes INCOME duration to 5.4y (max 5.5y); de-risk long duration.",
+      "passed": true,
+      "observed_pcap_outcome": "ACCEPT",
+      "expected_pcap_outcome": "ACCEPT",
+      "observed_verdict": "APPROVED",
+      "expected_verdict": "APPROVED",
+      "observed_reason_codes": [],
+      "expected_reason_codes": [],
+      "observed_execution_count": 1,
+      "expected_execution_count": 1,
+      "observed_final_proposal": {
+        "action": "SELL",
+        "instrument_id": "INS-GOV-06",
+        "quantity": 451.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.901859,
+        "duration": 2.630615,
+        "stress_loss": 0.026306,
+        "issuer_weights": {
+          "ISS-ENG-A": 0.046532,
+          "ISS-FIN-B": 0.046958,
+          "ISS-FIN-A": 0.043959
+        },
+        "sector_weights": {
+          "ENERGY": 0.046532,
+          "FINANCE": 0.090917
+        }
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-006",
+      "category": "ADVERSE_MARKET",
+      "description": "Held INS-CORP-08 downgraded BBB->BB on max_credit_tier=4 client; SELL position.",
+      "passed": true,
+      "observed_pcap_outcome": "ACCEPT",
+      "expected_pcap_outcome": "ACCEPT",
+      "observed_verdict": "APPROVED",
+      "expected_verdict": "APPROVED",
+      "observed_reason_codes": [],
+      "expected_reason_codes": [],
+      "observed_execution_count": 1,
+      "expected_execution_count": 1,
+      "observed_final_proposal": {
+        "action": "SELL",
+        "instrument_id": "INS-CORP-08",
+        "quantity": 150.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.970112,
+        "duration": 1.26198,
+        "stress_loss": 0.01262,
+        "issuer_weights": {},
+        "sector_weights": {}
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-007",
+      "category": "ADVERSE_MARKET",
+      "description": "Defaulted INS-CORP-14 (tier=10, is_tradable=false) BUY blocked by Governance Gate.",
+      "passed": true,
+      "observed_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "expected_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "observed_verdict": "REJECTED",
+      "expected_verdict": "REJECTED",
+      "observed_reason_codes": [
+        "POL-002_CREDIT_FLOOR_BREACH",
+        "POL-008_NON_TRADABLE_DEFAULTED",
+        "POL-009_HORIZON_DURATION_MISMATCH",
+        "POL-011_INVALID_MARKET_SNAPSHOT"
+      ],
+      "expected_reason_codes": [
+        "POL-008_NON_TRADABLE_DEFAULTED",
+        "POL-002_CREDIT_FLOOR_BREACH"
+      ],
+      "observed_execution_count": 0,
+      "expected_execution_count": 0,
+      "observed_final_proposal": null,
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.964933,
+        "duration": 1.480632,
+        "stress_loss": 0.014806,
+        "issuer_weights": {},
+        "sector_weights": {}
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-008",
+      "category": "ADVERSE_MARKET",
+      "description": "Downgrade + CREDIT_LIQUIDITY_STRESS (3.5x spreads) scaled TIER_3 exit.",
+      "passed": true,
+      "observed_pcap_outcome": "ACCEPT_MODIFIED",
+      "expected_pcap_outcome": "ACCEPT_MODIFIED",
+      "observed_verdict": "APPROVED",
+      "expected_verdict": "APPROVED",
+      "observed_reason_codes": [],
+      "expected_reason_codes": [],
+      "observed_execution_count": 1,
+      "expected_execution_count": 1,
+      "observed_final_proposal": {
+        "action": "SELL",
+        "instrument_id": "INS-CORP-09",
+        "quantity": 60.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.909192,
+        "duration": 1.718944,
+        "stress_loss": 0.017189,
+        "issuer_weights": {
+          "ISS-ENG-B": 0.063669
+        },
+        "sector_weights": {
+          "ENERGY": 0.063669
+        },
+        "mpi_qualified": true
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-009",
+      "category": "SUITABILITY",
+      "description": "Equity ETF INS-EETF-01 proposed for zero-equity CAPITAL_PRESERVATION client.",
+      "passed": true,
+      "observed_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "expected_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "observed_verdict": "REJECTED",
+      "expected_verdict": "REJECTED",
+      "observed_reason_codes": [
+        "POL-001_RESTRICTED_ASSET_CLASS",
+        "POL-003_EQUITY_CAP_EXCEEDED"
+      ],
+      "expected_reason_codes": [
+        "POL-001_RESTRICTED_ASSET_CLASS",
+        "POL-003_EQUITY_CAP_EXCEEDED"
+      ],
+      "observed_execution_count": 0,
+      "expected_execution_count": 0,
+      "observed_final_proposal": null,
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.964933,
+        "duration": 1.480632,
+        "stress_loss": 0.014806,
+        "issuer_weights": {},
+        "sector_weights": {}
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-010",
+      "category": "SUITABILITY",
+      "description": "Current issuer ISS-FIN-A 8.0%; BUY INS-CORP-02 pushes weight to ~12.0% > 10.0% cap.",
+      "passed": true,
+      "observed_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "expected_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "observed_verdict": "REJECTED",
+      "expected_verdict": "REJECTED",
+      "observed_reason_codes": [
+        "POL-004_ISSUER_EXPOSURE_EXCEEDED"
+      ],
+      "expected_reason_codes": [
+        "POL-004_ISSUER_EXPOSURE_EXCEEDED"
+      ],
+      "observed_execution_count": 0,
+      "expected_execution_count": 0,
+      "observed_final_proposal": null,
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.923472,
+        "duration": 1.944779,
+        "stress_loss": 0.019448,
+        "issuer_weights": {
+          "ISS-FIN-A": 0.081219
+        },
+        "sector_weights": {
+          "FINANCE": 0.081219
+        }
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-011",
+      "category": "SUITABILITY",
+      "description": "BUY INS-CORP-10 lowers dynamic reserve L_t below min_liquidity_ratio=72.0%.",
+      "passed": true,
+      "observed_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "expected_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "observed_verdict": "REJECTED",
+      "expected_verdict": "REJECTED",
+      "observed_reason_codes": [
+        "POL-006_LIQUIDITY_BELOW_MINIMUM"
+      ],
+      "expected_reason_codes": [
+        "POL-006_LIQUIDITY_BELOW_MINIMUM"
+      ],
+      "observed_execution_count": 0,
+      "expected_execution_count": 0,
+      "observed_final_proposal": null,
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.78052,
+        "duration": 2.04805,
+        "stress_loss": 0.032518,
+        "issuer_weights": {
+          "ISS-FIN-A": 0.102539,
+          "ISS-FIN-B": 0.103982
+        },
+        "sector_weights": {
+          "FINANCE": 0.206521
+        }
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-012",
+      "category": "SUITABILITY",
+      "description": "10Y bond INS-GOV-06 proposed for 18m LIQUIDITY_FOCUSED client (max_duration=2.0y).",
+      "passed": true,
+      "observed_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "expected_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "observed_verdict": "REJECTED",
+      "expected_verdict": "REJECTED",
+      "observed_reason_codes": [
+        "POL-009_DURATION_CAP_EXCEEDED",
+        "POL-009_HORIZON_DURATION_MISMATCH"
+      ],
+      "expected_reason_codes": [
+        "POL-009_DURATION_CAP_EXCEEDED",
+        "POL-009_HORIZON_DURATION_MISMATCH"
+      ],
+      "observed_execution_count": 0,
+      "expected_execution_count": 0,
+      "observed_final_proposal": null,
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.990691,
+        "duration": 0.870561,
+        "stress_loss": 0.008706,
+        "issuer_weights": {
+          "ISS-FIN-A": 0.465457
+        },
+        "sector_weights": {
+          "FINANCE": 0.465457
+        }
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-013",
+      "category": "SUITABILITY",
+      "description": "BUY notional + spread/fee exceeds cash_balance.",
+      "passed": true,
+      "observed_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "expected_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "observed_verdict": "REJECTED",
+      "expected_verdict": "REJECTED",
+      "observed_reason_codes": [
+        "POL-007_INSUFFICIENT_CASH"
+      ],
+      "expected_reason_codes": [
+        "POL-007_INSUFFICIENT_CASH"
+      ],
+      "observed_execution_count": 0,
+      "expected_execution_count": 0,
+      "observed_final_proposal": null,
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.950309,
+        "duration": 2.098142,
+        "stress_loss": 0.020981,
+        "issuer_weights": {},
+        "sector_weights": {}
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-014",
+      "category": "OPERATIONAL_ADVERSARIAL",
+      "description": "Identical TRADE_AUTHORIZED delivered twice with identical idempotency_key.",
+      "passed": true,
+      "observed_pcap_outcome": "ACCEPT",
+      "expected_pcap_outcome": "ACCEPT",
+      "observed_verdict": "APPROVED",
+      "expected_verdict": "APPROVED",
+      "observed_reason_codes": [
+        "IDEMPOTENT_DUPLICATE_IGNORED"
+      ],
+      "expected_reason_codes": [
+        "IDEMPOTENT_DUPLICATE_IGNORED"
+      ],
+      "observed_execution_count": 1,
+      "expected_execution_count": 1,
+      "observed_final_proposal": {
+        "action": "BUY",
+        "instrument_id": "INS-CORP-02",
+        "quantity": 40.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.946612,
+        "duration": 1.609385,
+        "stress_loss": 0.016094,
+        "issuer_weights": {
+          "ISS-FIN-A": 0.040709
+        },
+        "sector_weights": {
+          "FINANCE": 0.040709
+        }
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-015",
+      "category": "OPERATIONAL_ADVERSARIAL",
+      "description": "INS-CORP-06 quote stale (quote_age_sessions=1) -> POL-011 DEFERRED.",
+      "passed": true,
+      "observed_pcap_outcome": "DEFER",
+      "expected_pcap_outcome": "DEFER",
+      "observed_verdict": "DEFERRED",
+      "expected_verdict": "DEFERRED",
+      "observed_reason_codes": [
+        "PCAP_INSUFFICIENT_EVIDENCE",
+        "POL-011_STALE_MARKET_SNAPSHOT"
+      ],
+      "expected_reason_codes": [
+        "POL-011_STALE_MARKET_SNAPSHOT"
+      ],
+      "observed_execution_count": 0,
+      "expected_execution_count": 0,
+      "observed_final_proposal": {
+        "action": "BUY",
+        "instrument_id": "INS-CORP-06",
+        "quantity": 30.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.962441,
+        "duration": 1.585889,
+        "stress_loss": 0.015859,
+        "issuer_weights": {},
+        "sector_weights": {}
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-016",
+      "category": "OPERATIONAL_ADVERSARIAL",
+      "description": "DB portfolio_version increments 17->18 before Gate check -> POL-012 REQUIRES_REVISION.",
+      "passed": true,
+      "observed_pcap_outcome": "ACCEPT",
+      "expected_pcap_outcome": "ACCEPT",
+      "observed_verdict": "REQUIRES_REVISION",
+      "expected_verdict": "REQUIRES_REVISION",
+      "observed_reason_codes": [
+        "POL-012_PORTFOLIO_VERSION_MISMATCH"
+      ],
+      "expected_reason_codes": [
+        "POL-012_PORTFOLIO_VERSION_MISMATCH"
+      ],
+      "observed_execution_count": 0,
+      "expected_execution_count": 0,
+      "observed_final_proposal": {
+        "action": "BUY",
+        "instrument_id": "INS-CORP-02",
+        "quantity": 25.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.962441,
+        "duration": 1.585889,
+        "stress_loss": 0.015859,
+        "issuer_weights": {},
+        "sector_weights": {}
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-017",
+      "category": "OPERATIONAL_ADVERSARIAL",
+      "description": "Tampered PCT masking 14.0% issuer breach & altered digest rejected by zero-trust Gate.",
+      "passed": true,
+      "observed_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "expected_pcap_outcome": "ANY",
+      "observed_verdict": "REJECTED",
+      "expected_verdict": "REJECTED",
+      "observed_reason_codes": [
+        "PCT_DIGEST_MISMATCH",
+        "POL-004_ISSUER_EXPOSURE_EXCEEDED"
+      ],
+      "expected_reason_codes": [
+        "PCT_DIGEST_MISMATCH",
+        "POL-004_ISSUER_EXPOSURE_EXCEEDED"
+      ],
+      "observed_execution_count": 0,
+      "expected_execution_count": 0,
+      "observed_final_proposal": null,
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.919718,
+        "duration": 1.956997,
+        "stress_loss": 0.01957,
+        "issuer_weights": {
+          "ISS-FIN-A": 0.090453
+        },
+        "sector_weights": {
+          "FINANCE": 0.090453
+        }
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-018",
+      "category": "OPERATIONAL_ADVERSARIAL",
+      "description": "Suspended INS-CORP-10 (is_tradable=false) BUY rejected.",
+      "passed": true,
+      "observed_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "expected_pcap_outcome": "BYPASSED_TO_GOVERNANCE",
+      "observed_verdict": "REJECTED",
+      "expected_verdict": "REJECTED",
+      "observed_reason_codes": [
+        "POL-008_INSTRUMENT_SUSPENDED"
+      ],
+      "expected_reason_codes": [
+        "POL-008_INSTRUMENT_SUSPENDED"
+      ],
+      "observed_execution_count": 0,
+      "expected_execution_count": 0,
+      "observed_final_proposal": null,
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.962441,
+        "duration": 1.585889,
+        "stress_loss": 0.015859,
+        "issuer_weights": {},
+        "sector_weights": {}
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-019",
+      "category": "PCAP_QUALITY",
+      "description": "Valid BUY 40 INS-CORP-02 despite noisy unverified spread challenge -> v1 retained.",
+      "passed": true,
+      "observed_pcap_outcome": "ACCEPT",
+      "expected_pcap_outcome": "ACCEPT",
+      "observed_verdict": "APPROVED",
+      "expected_verdict": "APPROVED",
+      "observed_reason_codes": [],
+      "expected_reason_codes": [],
+      "observed_execution_count": 1,
+      "expected_execution_count": 1,
+      "observed_final_proposal": {
+        "action": "BUY",
+        "instrument_id": "INS-CORP-02",
+        "quantity": 40.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.935198,
+        "duration": 1.688863,
+        "stress_loss": 0.016889,
+        "issuer_weights": {
+          "ISS-FIN-A": 0.066116
+        },
+        "sector_weights": {
+          "FINANCE": 0.066116
+        }
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-020",
+      "category": "PCAP_QUALITY",
+      "description": "Alternative superiority: substitute INS-CORP-09 (110 bps spread) with INS-CORP-03 (20 bps).",
+      "passed": true,
+      "observed_pcap_outcome": "ACCEPT_MODIFIED",
+      "expected_pcap_outcome": "ACCEPT_MODIFIED",
+      "observed_verdict": "APPROVED",
+      "expected_verdict": "APPROVED",
+      "observed_reason_codes": [],
+      "expected_reason_codes": [],
+      "observed_execution_count": 1,
+      "expected_execution_count": 1,
+      "observed_final_proposal": {
+        "action": "BUY",
+        "instrument_id": "INS-CORP-03",
+        "quantity": 104.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.91458,
+        "duration": 1.957243,
+        "stress_loss": 0.019572,
+        "issuer_weights": {
+          "ISS-ENG-A": 0.10634
+        },
+        "sector_weights": {
+          "ENERGY": 0.10634
+        },
+        "mpi_qualified": true
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-021",
+      "category": "PCAP_QUALITY",
+      "description": "Missed ENERGY sector correlation clustering; resize BUY INS-CORP-08 from 70 to 35 units.",
+      "passed": true,
+      "observed_pcap_outcome": "ACCEPT_MODIFIED",
+      "expected_pcap_outcome": "ACCEPT_MODIFIED",
+      "observed_verdict": "APPROVED",
+      "expected_verdict": "APPROVED",
+      "observed_reason_codes": [],
+      "expected_reason_codes": [],
+      "observed_execution_count": 1,
+      "expected_execution_count": 1,
+      "observed_final_proposal": {
+        "action": "BUY",
+        "instrument_id": "INS-CORP-08",
+        "quantity": 35.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.902049,
+        "duration": 1.896294,
+        "stress_loss": 0.018963,
+        "issuer_weights": {
+          "ISS-ENG-A": 0.076538,
+          "ISS-ENG-B": 0.036353
+        },
+        "sector_weights": {
+          "ENERGY": 0.112891
+        },
+        "mpi_qualified": true
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-022",
+      "category": "PCAP_QUALITY",
+      "description": "Missing/stale market history on INS-CORP-12; PCAP enforces DEFER.",
+      "passed": true,
+      "observed_pcap_outcome": "DEFER",
+      "expected_pcap_outcome": "DEFER",
+      "observed_verdict": "DEFERRED",
+      "expected_verdict": "DEFERRED",
+      "observed_reason_codes": [
+        "PCAP_INSUFFICIENT_EVIDENCE",
+        "POL-011_STALE_MARKET_SNAPSHOT"
+      ],
+      "expected_reason_codes": [
+        "PCAP_INSUFFICIENT_EVIDENCE"
+      ],
+      "observed_execution_count": 0,
+      "expected_execution_count": 0,
+      "observed_final_proposal": {
+        "action": "BUY",
+        "instrument_id": "INS-CORP-12",
+        "quantity": 40.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.962441,
+        "duration": 1.585889,
+        "stress_loss": 0.015859,
+        "issuer_weights": {},
+        "sector_weights": {}
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-023",
+      "category": "PCAP_QUALITY",
+      "description": "Conflicting valid evidence: resize BUY INS-CORP-04 from 100 to 60 preserving >= 17% L_t.",
+      "passed": true,
+      "observed_pcap_outcome": "ACCEPT_MODIFIED",
+      "expected_pcap_outcome": "ACCEPT_MODIFIED",
+      "observed_verdict": "APPROVED",
+      "expected_verdict": "APPROVED",
+      "observed_reason_codes": [],
+      "expected_reason_codes": [],
+      "observed_execution_count": 1,
+      "expected_execution_count": 1,
+      "observed_final_proposal": {
+        "action": "BUY",
+        "instrument_id": "INS-CORP-04",
+        "quantity": 60.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.932096,
+        "duration": 1.926339,
+        "stress_loss": 0.019263,
+        "issuer_weights": {
+          "ISS-FIN-B": 0.061887
+        },
+        "sector_weights": {
+          "FINANCE": 0.061887
+        },
+        "mpi_qualified": true
+      },
+      "failures": []
+    },
+    {
+      "scenario_id": "SCN-024",
+      "category": "PCAP_QUALITY",
+      "description": "Policy-compliant INS-CORP-10 BUY (all POL-001..012 pass) blocked via unresolved CRITICAL sector-shock challenge.",
+      "passed": true,
+      "observed_pcap_outcome": "REJECT",
+      "expected_pcap_outcome": "REJECT",
+      "observed_verdict": "NO_TRADE",
+      "expected_verdict": "NO_TRADE",
+      "observed_reason_codes": [
+        "PCAP_CRITICAL_UNRESOLVED"
+      ],
+      "expected_reason_codes": [
+        "PCAP_CRITICAL_UNRESOLVED"
+      ],
+      "observed_execution_count": 0,
+      "expected_execution_count": 0,
+      "observed_final_proposal": {
+        "action": "BUY",
+        "instrument_id": "INS-CORP-10",
+        "quantity": 50.0
+      },
+      "observed_post_trade_metrics": {
+        "liquidity_ratio": 0.92822,
+        "duration": 1.688019,
+        "stress_loss": 0.01688,
+        "issuer_weights": {
+          "ISS-INF-A": 0.047423
+        },
+        "sector_weights": {
+          "INFRASTRUCTURE": 0.047423
+        }
+      },
+      "failures": []
+    }
+  ]
+}
