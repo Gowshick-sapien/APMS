@@ -608,7 +608,7 @@ class EvaluationReportRow(Base):
         String(64), ForeignKey("simulation_runs.run_id", ondelete="CASCADE"), nullable=False
     )
     track_name: Mapped[str] = mapped_column(String(32), nullable=False)
-    split_tag: Mapped[str] = mapped_column(String(16), nullable=False)
+    split_tag: Mapped[str] = mapped_column(String(64), nullable=False)
     metrics_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
 
 

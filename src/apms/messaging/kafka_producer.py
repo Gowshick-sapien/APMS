@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
 
 from aiokafka import AIOKafkaProducer  # type: ignore[import-untyped]
@@ -55,8 +56,22 @@ class KafkaEventBus:
         )
 
     async def publish_batch(self, envelopes: Sequence[EventEnvelope]) -> None:
-        for env in envelopes:
-            await self.publish(env)
+        if not envelopes:
+            return
+        if self._producer is None:
+            await self.start()
+        assert self._producer is not None
+        producer = self._producer
+        await asyncio.gather(
+            *(
+                producer.send_and_wait(
+                    env.topic,
+                    value=env.model_dump_json(),
+                    key=env.client_id,
+                )
+                for env in envelopes
+            )
+        )
 
     def subscribe(self, topic: TopicName, handler: EventHandler) -> None:
         self._handlers.setdefault(topic, []).append(handler)
