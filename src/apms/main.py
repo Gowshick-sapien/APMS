@@ -32,6 +32,8 @@ from apms.db.models import (
     SimulationRunRow,
 )
 from apms.db.session import create_db_engine, create_session_factory
+from apms.evaluation.ablation import run_ablation_suite
+from apms.evaluation.benchmark import load_cached_evaluation_world, run_comparative_benchmark
 from apms.evaluation.metrics import compute_run_evaluation_metrics
 from apms.evaluation.scenarios import run_scenario_oracle_suite
 from apms.governance.audit_ledger import verify_audit_chain
@@ -344,10 +346,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_sim.add_argument("--reset", action="store_true")
     p_sim.add_argument("--backend", choices=["memory", "kafka"], default=None)
 
-    p_eval = sub.add_parser("evaluate", help="Compute Track 1/2 evaluation metrics and optional 24-case oracle.")
+    p_eval = sub.add_parser("evaluate", help="Compute Track 1/2 metrics, 24-case oracle, and Track 3 benchmarks.")
     p_eval.add_argument("--database-url", type=str, default=None)
     p_eval.add_argument("--run-id", type=str, default=None)
     p_eval.add_argument("--include-scenarios", action="store_true")
+    p_eval.add_argument("--include-benchmarks", action="store_true")
+    p_eval.add_argument("--benchmark-sessions", type=int, default=30)
     p_eval.add_argument("--report-dir", type=Path, default=None)
 
     return parser
@@ -422,6 +426,29 @@ def main(argv: list[str] | None = None) -> int:
                         "total_scenarios": oracle_rep.total_scenarios,
                         "pass_rate_pct": oracle_rep.pass_rate_pct,
                     }
+                if args.include_benchmarks:
+                    world = load_cached_evaluation_world(num_sessions=int(args.benchmark_sessions))
+                    bench_rep = run_comparative_benchmark(
+                        db,
+                        run_id=f"{run_id}-BENCH",
+                        num_sessions=int(args.benchmark_sessions),
+                        world=world,
+                        settings=base_cfg,
+                        persist_results=True,
+                        report_dir=args.report_dir,
+                    )
+                    ablation_rep = run_ablation_suite(
+                        db,
+                        run_id=f"{run_id}-ABL",
+                        num_sessions=int(args.benchmark_sessions),
+                        world=world,
+                        baseline_config_c=bench_rep.variants["CONFIG_C_APMS_PCAP"],
+                        settings=base_cfg,
+                        persist_results=True,
+                        report_dir=args.report_dir,
+                    )
+                    out_payload["benchmark"] = bench_rep.model_dump(mode="json")
+                    out_payload["ablation"] = ablation_rep.model_dump(mode="json")
                 db.commit()
             print(json.dumps(out_payload, indent=2))
         finally:
