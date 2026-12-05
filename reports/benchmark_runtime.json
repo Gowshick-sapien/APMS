@@ -1,0 +1,54 @@
+{
+  "profile": "PROFILE_1_WARM_IMAGE_CLEAN_CHECKOUT",
+  "event_bus_backend": "kafka",
+  "simulation_run_id": "RUN-V1-20261203",
+  "sessions_executed": 500,
+  "clients_count": 50,
+  "benchmark_sessions": 30,
+  "warm_image_build_sec": 10.063,
+  "containers_health_sec": 7.819,
+  "migrate_load_sec": 8.208,
+  "simulation_500_sec": 94.235,
+  "evaluation_suite_sec": 44.718,
+  "reports_ui_ready_sec": 3.722,
+  "total_duration_sec": 168.812,
+  "within_sla_180s": true,
+  "within_target_150s": false,
+  "ui_http_status": 200,
+  "ui_title_present": true,
+  "health_http_status": 200,
+  "health_snapshot": {
+    "status": "ok",
+    "db_connected": true,
+    "event_bus_backend": "kafka",
+    "policy_version": "1.0.0",
+    "data_schema_version": "1.0.0",
+    "clients_count": 50,
+    "latest_run_id": "RUN-V1-20261203",
+    "frontend_dist_available": true
+  },
+  "oracle_passed": "24/24",
+  "benchmark_duration_sec": 12.008,
+  "ablation_duration_sec": 21.018,
+  "cold_build_reference": {
+    "note": "Initial uncached multi-stage image build recorded during D3.7",
+    "cold_build_sec": 506.0
+  },
+  "memory_profile_verification": {
+    "event_bus_backend": "memory",
+    "postgres_health_sec": 3.547,
+    "migrate_load_sec": 8.087,
+    "simulation_500_sec": 90.029,
+    "ui_ready_sec": 3.661,
+    "total_duration_sec": 105.352,
+    "within_sla_180s": true,
+    "clients_count": 50,
+    "frontend_dist_available": true
+  },
+  "containerized_live_test_suite": {
+    "passed": 123,
+    "failed": 0,
+    "skipped": 0,
+    "duration_sec": 204.46
+  }
+}
