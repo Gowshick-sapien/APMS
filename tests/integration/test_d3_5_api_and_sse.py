@@ -411,6 +411,14 @@ def test_post_runs_tamper_detection_and_static_ui_serving(tmp_path: Path) -> Non
         assert cjson["compliance_breaches"] == 0
         assert cjson["audit_chain_valid"] is True
 
+        # 2b. Re-running without reset=true after advancing past session 0 returns clean 409 Conflict
+        conflict = client.post(
+            "/api/v1/runs",
+            json={"run_id": "RUN-D35-CONFLICT", "num_sessions": 2, "reset": False, "execute_sync": True},
+        )
+        assert conflict.status_code == 409
+        assert "reset=true" in conflict.json()["detail"]
+
         # 3. Mutate an AuditLedger row in DB and confirm GET /audit/ALL detects tampering
         sf = app.state.apms_runtime.session_factory
         with sf() as db:

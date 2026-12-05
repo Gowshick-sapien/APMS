@@ -17,7 +17,7 @@ export function RunSimulationModal({
   const [runId, setRunId] = useState("");
   const [numSessions, setNumSessions] = useState(10);
   const [backend, setBackend] = useState<"memory" | "kafka">(defaultBackend);
-  const [reset, setReset] = useState(false);
+  const [reset, setReset] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -98,7 +98,7 @@ export function RunSimulationModal({
 
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--text-secondary)" }}>
           <input type="checkbox" checked={reset} onChange={(e) => setReset(e.target.checked)} />
-          <span>Reset run tables from immutable dataset baseline before simulating</span>
+          <span>Reset DB to session-0 baseline before simulating (required if prior runs exist)</span>
         </label>
 
         {error ? <div className="error-banner">{error}</div> : null}

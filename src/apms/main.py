@@ -277,10 +277,18 @@ async def run_combined_simulation(
             event_bus=active_bus,
             settings=cfg,
         )
-        summary: SimulationRunSummary = await sim_engine.run(
-            simulation_run_id=run_id,
-            num_sessions=num_sessions,
-        )
+        try:
+            summary: SimulationRunSummary = await sim_engine.run(
+                simulation_run_id=run_id,
+                num_sessions=num_sessions,
+            )
+        except Exception:
+            with session_factory() as err_db:
+                err_row = err_db.scalar(select(SimulationRunRow).where(SimulationRunRow.run_id == run_id))
+                if err_row is not None:
+                    err_row.status = "FAILED"
+                    err_db.commit()
+            raise
         duration_sec = round(time.perf_counter() - t0, 4)
 
         (

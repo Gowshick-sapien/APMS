@@ -113,8 +113,12 @@ def get_health(
     try:
         db.execute(text("SELECT 1"))
         clients_count = int(db.scalar(select(func.count()).select_from(ClientRow)) or 0)
-        latest_row = db.scalar(select(SimulationRunRow).order_by(SimulationRunRow.started_utc.desc()).limit(1))
-        latest_run_id = latest_row.run_id if latest_row is not None else None
+        all_runs = db.scalars(select(SimulationRunRow).order_by(SimulationRunRow.started_utc.desc())).all()
+        primary_run = next(
+            (r for r in all_runs if not r.run_id.endswith(("-ORACLE", "-BENCH", "-ABL"))),
+            all_runs[0] if all_runs else None,
+        )
+        latest_run_id = primary_run.run_id if primary_run is not None else None
     except Exception:
         logger.exception("Health check database query failed.")
         db_ok = False
@@ -154,6 +158,18 @@ async def start_run(
     runtime: RuntimeDep,
 ) -> RunTelemetryResponse:
     """Trigger an autonomous dataset simulation run (no manual order overrides)."""
+    if not payload.reset:
+        with runtime.session_factory() as db:
+            max_sess = int(db.scalar(select(func.coalesce(func.max(PortfolioRow.sim_session), 0))) or 0)
+        if max_sess > 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"Existing portfolios are already at sim_session={max_sess}; "
+                    "pass reset=true to restore the session-0 baseline before starting a new run."
+                ),
+            )
+
     run_id = payload.run_id or f"RUN-API-{uuid4().hex[:8].upper()}"
     cfg = (
         runtime.settings.model_copy(update={"event_bus_backend": payload.backend})

@@ -50,7 +50,13 @@ export function App() {
       if (prev && rList.some((r) => r.run_id === prev)) {
         return prev;
       }
-      return h.latest_run_id ?? rList[0]?.run_id ?? null;
+      if (h.latest_run_id && rList.some((r) => r.run_id === h.latest_run_id)) {
+        return h.latest_run_id;
+      }
+      const primary = rList.find(
+        (r) => !r.run_id.endsWith("-ORACLE") && !r.run_id.endsWith("-BENCH") && !r.run_id.endsWith("-ABL")
+      );
+      return primary?.run_id ?? rList[0]?.run_id ?? null;
     });
   }, []);
 
