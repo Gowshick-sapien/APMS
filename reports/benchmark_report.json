@@ -1,7 +1,7 @@
 {
   "run_id": "RUN-V1-20261203-BENCH",
   "sessions_evaluated": 30,
-  "total_duration_sec": 12.008,
+  "total_duration_sec": 5.496,
   "within_sla_45s": true,
   "variants": {
     "CONFIG_A_BASELINE": {
@@ -36,7 +36,7 @@
       "overlooked_risk_trap_rate_pct": 100.0,
       "unnecessary_rejection_rate_pct": 0.0,
       "stale_evidence_escape_rate_pct": 100.0,
-      "duration_sec": 3.963
+      "duration_sec": 4.572
     },
     "CONFIG_B_COLLABORATIVE": {
       "variant_id": "CONFIG_B_COLLABORATIVE",
@@ -70,7 +70,7 @@
       "overlooked_risk_trap_rate_pct": 81.82,
       "unnecessary_rejection_rate_pct": 0.0,
       "stale_evidence_escape_rate_pct": 100.0,
-      "duration_sec": 3.659
+      "duration_sec": 4.697
     },
     "CONFIG_C_APMS_PCAP": {
       "variant_id": "CONFIG_C_APMS_PCAP",
@@ -104,7 +104,7 @@
       "overlooked_risk_trap_rate_pct": 0.0,
       "unnecessary_rejection_rate_pct": 0.0,
       "stale_evidence_escape_rate_pct": 0.0,
-      "duration_sec": 4.38
+      "duration_sec": 5.496
     }
   }
 }

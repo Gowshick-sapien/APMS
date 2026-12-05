@@ -1,7 +1,7 @@
 {
   "run_id": "RUN-V1-20261203-ABL",
   "sessions_evaluated": 30,
-  "total_duration_sec": 21.018,
+  "total_duration_sec": 5.26,
   "within_sla_45s": true,
   "baseline_config_c": {
     "variant_id": "CONFIG_C_APMS_PCAP",
@@ -35,7 +35,7 @@
     "overlooked_risk_trap_rate_pct": 0.0,
     "unnecessary_rejection_rate_pct": 0.0,
     "stale_evidence_escape_rate_pct": 0.0,
-    "duration_sec": 4.38
+    "duration_sec": 5.496
   },
   "ablations": {
     "ABLATION_A_NO_CHALLENGER": {
@@ -73,7 +73,7 @@
         "overlooked_risk_trap_rate_pct": 63.64,
         "unnecessary_rejection_rate_pct": 0.0,
         "stale_evidence_escape_rate_pct": 0.0,
-        "duration_sec": 4.181
+        "duration_sec": 4.956
       },
       "delta_mpi_pct": -6.8966,
       "delta_prr_pct": -0.5793,
@@ -117,7 +117,7 @@
         "overlooked_risk_trap_rate_pct": 18.18,
         "unnecessary_rejection_rate_pct": 0.0,
         "stale_evidence_escape_rate_pct": 100.0,
-        "duration_sec": 4.409
+        "duration_sec": 5.26
       },
       "delta_mpi_pct": 0.0,
       "delta_prr_pct": -0.1499,
@@ -161,7 +161,7 @@
         "overlooked_risk_trap_rate_pct": 9.09,
         "unnecessary_rejection_rate_pct": 75.0,
         "stale_evidence_escape_rate_pct": 0.0,
-        "duration_sec": 3.953
+        "duration_sec": 4.963
       },
       "delta_mpi_pct": -6.8966,
       "delta_prr_pct": 0.1332,
@@ -205,7 +205,7 @@
         "overlooked_risk_trap_rate_pct": 36.36,
         "unnecessary_rejection_rate_pct": 0.0,
         "stale_evidence_escape_rate_pct": 100.0,
-        "duration_sec": 4.411
+        "duration_sec": 4.432
       },
       "delta_mpi_pct": 0.0,
       "delta_prr_pct": -0.8996,
@@ -249,7 +249,7 @@
         "overlooked_risk_trap_rate_pct": 72.73,
         "unnecessary_rejection_rate_pct": 25.0,
         "stale_evidence_escape_rate_pct": 0.0,
-        "duration_sec": 4.053
+        "duration_sec": 4.275
       },
       "delta_mpi_pct": -6.8966,
       "delta_prr_pct": -0.4225,
