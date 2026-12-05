@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { apmsApi } from "../api/client";
 import type { DeliberationDetailResponse, DeliberationSummaryItem } from "../api/types";
 import { StatusBadge } from "../components/StatusBadge";
-import { shortDigest } from "../utils/format";
+import { formatInr, shortDigest } from "../utils/format";
 
 export function DeliberationsInspectorPage({ activeRunId }: { activeRunId: string | null }) {
   const [items, setItems] = useState<DeliberationSummaryItem[]>([]);
@@ -174,8 +174,8 @@ export function DeliberationsInspectorPage({ activeRunId }: { activeRunId: strin
                 </div>
                 {detail.proposals.map((p) => (
                   <div key={String(p.proposal_id)} className="mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                    v{String(p.version)}: {String(p.action)} {String(p.quantity)} {String(p.instrument_id)} @ $
-                    {Number(p.estimated_price ?? 0).toFixed(2)}
+                    v{String(p.version)}: {String(p.action)} {String(p.quantity)} {String(p.instrument_id)} @{" "}
+                    {formatInr(typeof p.estimated_price === "number" ? p.estimated_price : Number(p.estimated_price ?? 0))}
                   </div>
                 ))}
               </div>

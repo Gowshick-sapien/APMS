@@ -1,16 +1,17 @@
-export function formatUsd(value: number | undefined | null, compact = false): string {
+export function formatInr(value: number | undefined | null, compact = false): string {
   if (value === undefined || value === null || Number.isNaN(value)) {
     return "--";
   }
-  if (compact && Math.abs(value) >= 1_000_000) {
-    return `$${(value / 1_000_000).toFixed(2)}M`;
+  const absValue = Math.abs(value);
+  if (compact && absValue >= 10_000_000) {
+    return `₹${(value / 10_000_000).toFixed(2)}Cr`;
   }
-  if (compact && Math.abs(value) >= 1_000) {
-    return `$${(value / 1_000).toFixed(1)}K`;
+  if (compact && absValue >= 100_000) {
+    return `₹${(value / 100_000).toFixed(2)}L`;
   }
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat("en-IN", {
     style: "currency",
-    currency: "USD",
+    currency: "INR",
     maximumFractionDigits: 2,
   }).format(value);
 }

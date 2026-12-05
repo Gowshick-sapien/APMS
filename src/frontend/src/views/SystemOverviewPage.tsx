@@ -4,7 +4,7 @@ import { apmsApi } from "../api/client";
 import type { EvaluationSummaryResponse, HealthResponse, RunTelemetryResponse, StreamEventItem } from "../api/types";
 import { StatusBadge } from "../components/StatusBadge";
 import { APMS_CHART_PALETTE, type ThemeMode } from "../design-system/charts";
-import { formatRawPct, formatUsd } from "../utils/format";
+import { formatInr, formatRawPct } from "../utils/format";
 
 export function SystemOverviewPage({
   theme,
@@ -111,8 +111,8 @@ export function SystemOverviewPage({
       <section className="kpi-grid">
         <div className="kpi-card">
           <span className="kpi-label">Total AUM ({health?.clients_count ?? 50} Accts)</span>
-          <span className="kpi-value">{formatUsd(activeRun?.total_aum, true)}</span>
-          <span className="kpi-sub mono">{formatUsd(activeRun?.total_aum)}</span>
+          <span className="kpi-value">{formatInr(activeRun?.total_aum, true)}</span>
+          <span className="kpi-sub mono">{formatInr(activeRun?.total_aum)}</span>
         </div>
         <div className="kpi-card">
           <span className="kpi-label">Session Clock &amp; Regime</span>

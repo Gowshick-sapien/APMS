@@ -21,9 +21,9 @@ function resolveRouteKey(pathname: string): RouteKey {
 function readInitialTheme(): ThemeMode {
   try {
     const stored = window.localStorage.getItem("apms_theme");
-    return stored === "light" ? "light" : "dark";
+    return stored === "dark" ? "dark" : "light";
   } catch {
-    return "dark";
+    return "light";
   }
 }
 

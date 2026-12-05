@@ -4,7 +4,7 @@ import { apmsApi } from "../api/client";
 import type { ClientHistoryResponse, ClientPortfolioDetailResponse, ClientSummaryItem } from "../api/types";
 import { StatusBadge } from "../components/StatusBadge";
 import { APMS_CHART_PALETTE, type ThemeMode } from "../design-system/charts";
-import { formatPct, formatUsd } from "../utils/format";
+import { formatInr, formatPct } from "../utils/format";
 
 export function ClientsMonitorPage({
   theme,
@@ -175,7 +175,7 @@ export function ClientsMonitorPage({
                     <td className="mono">{c.client_id}</td>
                     <td>{c.segment}</td>
                     <td className="mono">{c.risk_profile}</td>
-                    <td className="num">{formatUsd(c.current_nav, true)}</td>
+                    <td className="num">{formatInr(c.current_nav, true)}</td>
                     <td className="num">{formatPct(c.rolling_drawdown)}</td>
                     <td className="num">v{c.portfolio_version}</td>
                   </tr>
@@ -219,13 +219,13 @@ export function ClientsMonitorPage({
                   <div>
                     <div className="kpi-label">NAV</div>
                     <div className="mono tabular" style={{ fontSize: 16, fontWeight: 600 }}>
-                      {formatUsd(detail.nav)}
+                      {formatInr(detail.nav)}
                     </div>
                   </div>
                   <div>
                     <div className="kpi-label">Cash Balance</div>
                     <div className="mono tabular" style={{ fontSize: 16, fontWeight: 600 }}>
-                      {formatUsd(detail.cash_balance)}
+                      {formatInr(detail.cash_balance)}
                     </div>
                   </div>
                   <div>
@@ -367,7 +367,7 @@ export function ClientsMonitorPage({
                           <td className="mono">{h.credit_rating ?? "NR"}</td>
                           <td className="num">{h.quantity.toFixed(2)}</td>
                           <td className="num">{h.latest_dirty_price.toFixed(2)}</td>
-                          <td className="num">{formatUsd(h.market_value)}</td>
+                          <td className="num">{formatInr(h.market_value)}</td>
                           <td className="num">{formatPct(h.weight)}</td>
                         </tr>
                       ))}

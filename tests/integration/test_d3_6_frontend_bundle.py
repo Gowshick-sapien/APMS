@@ -62,7 +62,7 @@ def test_compiled_frontend_dist_served_with_live_api_hydration(tmp_path: Path) -
             page = client.get(route_path)
             assert page.status_code == 200
             assert "APMS Control Tower" in page.text
-            assert 'data-theme="dark"' in page.text
+            assert 'data-theme="light"' in page.text
 
         # Verify emitted JS and CSS asset bundles referenced in dist/index.html return HTTP 200.
         html_text = index_html.read_text(encoding="utf-8")

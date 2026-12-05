@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { apmsApi } from "../api/client";
 import type { ClientAuditTrailResponse, GovernanceTradeItem } from "../api/types";
 import { StatusBadge } from "../components/StatusBadge";
-import { formatUsd, shortDigest } from "../utils/format";
+import { formatInr, shortDigest } from "../utils/format";
 
 type GovTab = "trades" | "rejections" | "audit";
 
@@ -264,7 +264,7 @@ export function GovernanceAuditPage({ activeRunId }: { activeRunId: string | nul
                       </td>
                       <td className="mono">
                         {tr.executed
-                          ? `EXEC ${formatUsd(tr.fill_price)}`
+                          ? `EXEC ${formatInr(tr.fill_price)}`
                           : tr.reason_codes.length > 0
                             ? tr.reason_codes.join(", ")
                             : "NOT_EXECUTED"}

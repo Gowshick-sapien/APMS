@@ -1,21 +1,21 @@
-/* APMS Control Tower - Light Steel & Steel Blue Token System (D3.6) */
+/* APMS Control Tower - Light Steel & Steel Blue Token System */
 
 :root,
-html[data-theme="dark"] {
-  color-scheme: dark;
+html[data-theme="light"] {
+  color-scheme: light;
 
-  --background: #212529;
-  --sidebar: #343a40;
-  --surface: #343a40;
-  --surface-secondary: #495057;
-  --surface-hover: #495057;
-  --border: #495057;
-  --border-strong: #6c757d;
+  --background: #f8f9fa;
+  --sidebar: #e9ecef;
+  --surface: #ffffff;
+  --surface-secondary: #f8f9fa;
+  --surface-hover: #e9ecef;
+  --border: #dee2e6;
+  --border-strong: #ced4da;
 
-  --text-primary: #f8f9fa;
-  --text-secondary: #ced4da;
-  --text-muted: #adb5bd;
-  --text-disabled: #6c757d;
+  --text-primary: #212529;
+  --text-secondary: #495057;
+  --text-muted: #6c757d;
+  --text-disabled: #adb5bd;
 
   --accent: #426b8a;
   --accent-text: #f8f9fa;
@@ -32,21 +32,21 @@ html[data-theme="dark"] {
   --radius-md: 6px;
 }
 
-html[data-theme="light"] {
-  color-scheme: light;
+html[data-theme="dark"] {
+  color-scheme: dark;
 
-  --background: #f8f9fa;
-  --sidebar: #e9ecef;
-  --surface: #ffffff;
-  --surface-secondary: #f8f9fa;
-  --surface-hover: #e9ecef;
-  --border: #dee2e6;
-  --border-strong: #ced4da;
+  --background: #212529;
+  --sidebar: #343a40;
+  --surface: #343a40;
+  --surface-secondary: #495057;
+  --surface-hover: #495057;
+  --border: #495057;
+  --border-strong: #6c757d;
 
-  --text-primary: #212529;
-  --text-secondary: #495057;
-  --text-muted: #6c757d;
-  --text-disabled: #adb5bd;
+  --text-primary: #f8f9fa;
+  --text-secondary: #ced4da;
+  --text-muted: #adb5bd;
+  --text-disabled: #6c757d;
 
   --accent: #426b8a;
   --accent-text: #f8f9fa;
