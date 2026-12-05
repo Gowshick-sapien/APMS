@@ -1,7 +1,7 @@
-# APMS Controlled Five-Variant Ablation Study (`ABLATION-D34-TRACK3`)
+# APMS Controlled Five-Variant Ablation Study (`RUN-MANUAL-500-ABL`)
 
 - **Reference Baseline:** `Config C: APMS PCAP v1.0 Full Pipeline` (`MPI=6.90%`, `PRR=1.05%`, `Breaches=0`)
-- **Ablation Suite Runtime:** `16.76 s` (SLA `<= 45 s`: `True`)
+- **Ablation Suite Runtime:** `17.48 s` (SLA `<= 45 s`: `True`)
 
 | Variant | MPI (%) | Delta MPI | PRR (%) | Delta PRR | Traps (%) | Escape (%) | Unnec Reject (%) | Breaches |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

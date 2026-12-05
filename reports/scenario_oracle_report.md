@@ -1,4 +1,4 @@
-# APMS 24-Case Scenario Oracle Report (`ORACLE-D33-RUN-V1-20261203`)
+# APMS 24-Case Scenario Oracle Report (`RUN-MANUAL-500-ORACLE`)
 
 - **Pass Rate:** `24 / 24` (`100.00%`)
 

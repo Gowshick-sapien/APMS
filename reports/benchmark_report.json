@@ -1,7 +1,7 @@
 {
-  "run_id": "BENCH-D34-TRACK3",
+  "run_id": "RUN-MANUAL-500-BENCH",
   "sessions_evaluated": 30,
-  "total_duration_sec": 10.821,
+  "total_duration_sec": 10.9,
   "within_sla_45s": true,
   "variants": {
     "CONFIG_A_BASELINE": {
@@ -36,7 +36,7 @@
       "overlooked_risk_trap_rate_pct": 100.0,
       "unnecessary_rejection_rate_pct": 0.0,
       "stale_evidence_escape_rate_pct": 100.0,
-      "duration_sec": 3.408
+      "duration_sec": 3.378
     },
     "CONFIG_B_COLLABORATIVE": {
       "variant_id": "CONFIG_B_COLLABORATIVE",
@@ -70,7 +70,7 @@
       "overlooked_risk_trap_rate_pct": 81.82,
       "unnecessary_rejection_rate_pct": 0.0,
       "stale_evidence_escape_rate_pct": 100.0,
-      "duration_sec": 3.449
+      "duration_sec": 3.648
     },
     "CONFIG_C_APMS_PCAP": {
       "variant_id": "CONFIG_C_APMS_PCAP",
@@ -104,7 +104,7 @@
       "overlooked_risk_trap_rate_pct": 0.0,
       "unnecessary_rejection_rate_pct": 0.0,
       "stale_evidence_escape_rate_pct": 0.0,
-      "duration_sec": 3.959
+      "duration_sec": 3.87
     }
   }
 }

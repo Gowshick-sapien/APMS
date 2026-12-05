@@ -1,7 +1,7 @@
 {
-  "run_id": "ABLATION-D34-TRACK3",
+  "run_id": "RUN-MANUAL-500-ABL",
   "sessions_evaluated": 30,
-  "total_duration_sec": 16.764,
+  "total_duration_sec": 17.481,
   "within_sla_45s": true,
   "baseline_config_c": {
     "variant_id": "CONFIG_C_APMS_PCAP",
@@ -35,7 +35,7 @@
     "overlooked_risk_trap_rate_pct": 0.0,
     "unnecessary_rejection_rate_pct": 0.0,
     "stale_evidence_escape_rate_pct": 0.0,
-    "duration_sec": 3.959
+    "duration_sec": 3.87
   },
   "ablations": {
     "ABLATION_A_NO_CHALLENGER": {
@@ -73,7 +73,7 @@
         "overlooked_risk_trap_rate_pct": 63.64,
         "unnecessary_rejection_rate_pct": 0.0,
         "stale_evidence_escape_rate_pct": 0.0,
-        "duration_sec": 3.336
+        "duration_sec": 3.552
       },
       "delta_mpi_pct": -6.8966,
       "delta_prr_pct": -0.5793,
@@ -117,7 +117,7 @@
         "overlooked_risk_trap_rate_pct": 18.18,
         "unnecessary_rejection_rate_pct": 0.0,
         "stale_evidence_escape_rate_pct": 100.0,
-        "duration_sec": 3.431
+        "duration_sec": 3.464
       },
       "delta_mpi_pct": 0.0,
       "delta_prr_pct": -0.1499,
@@ -161,7 +161,7 @@
         "overlooked_risk_trap_rate_pct": 9.09,
         "unnecessary_rejection_rate_pct": 75.0,
         "stale_evidence_escape_rate_pct": 0.0,
-        "duration_sec": 3.365
+        "duration_sec": 3.429
       },
       "delta_mpi_pct": -6.8966,
       "delta_prr_pct": 0.1332,
@@ -205,7 +205,7 @@
         "overlooked_risk_trap_rate_pct": 36.36,
         "unnecessary_rejection_rate_pct": 0.0,
         "stale_evidence_escape_rate_pct": 100.0,
-        "duration_sec": 3.387
+        "duration_sec": 3.433
       },
       "delta_mpi_pct": 0.0,
       "delta_prr_pct": -0.8996,
@@ -249,7 +249,7 @@
         "overlooked_risk_trap_rate_pct": 72.73,
         "unnecessary_rejection_rate_pct": 25.0,
         "stale_evidence_escape_rate_pct": 0.0,
-        "duration_sec": 3.236
+        "duration_sec": 3.592
       },
       "delta_mpi_pct": -6.8966,
       "delta_prr_pct": -0.4225,

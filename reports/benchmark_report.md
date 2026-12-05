@@ -1,7 +1,7 @@
-# APMS Track 3 Comparative Benchmark (`BENCH-D34-TRACK3`)
+# APMS Track 3 Comparative Benchmark (`RUN-MANUAL-500-BENCH`)
 
 - **Sessions Evaluated:** `30` (`50` accounts)
-- **Total Wall-Clock Time:** `10.82 s` (SLA `<= 45 s`: `True`)
+- **Total Wall-Clock Time:** `10.90 s` (SLA `<= 45 s`: `True`)
 
 | Configuration | Return | Sharpe | Max DD | Drift MAE | MPI (%) | PRR (%) | Escape (%) | Breaches |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
