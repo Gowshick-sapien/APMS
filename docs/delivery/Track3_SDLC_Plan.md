@@ -199,8 +199,3 @@ flowchart TD
 
 ---
 
-## 5. Track 3 Final Merge & Release Freeze Protocol
-
-1. Verify `track-3-convergence` passes all gates cleanly including warm-image `make run` (`<= 180 s`) and `make test`.
-2. Switch to `main` (`git switch main`) and merge `--no-ff track-3-convergence`.
-3. Update `SUBMISSION.md` Target Commit Hash cleanly on the freeze commit if required by submission rules without altering code hashes, re-verify word count (`<= 800`) and full suite, and tag/push `main` prior to evaluation cutoff.

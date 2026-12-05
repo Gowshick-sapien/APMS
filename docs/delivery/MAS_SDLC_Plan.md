@@ -258,5 +258,4 @@ Track 2 closes cleanly on `track-2-mas` **only when all criteria below pass simu
 2. `ruff format --check`, `ruff check`, and `mypy src` pass cleanly (`0` issues).
 3. Full `pytest -v` passes with `0` failures across all Track 0, Track 1, and Track 2 tests (including live PostgreSQL 16 + Kafka parity test cleanly verified).
 4. Mini-simulation (`D2.14`, 5 clients x 20 sessions) passes with `0` breaches, `0` unsuitable trades, `< 1e-6` `NAV` drift, and intact `verify_audit_chain()`.
-5. Update AI Assistance Audit Log notes in `SUBMISSION.md` (Section 8) with any subtle bugs encountered during Track 2 construction.
-6. Merge `track-2-mas` cleanly back into `main` (`git switch main && git merge --no-ff track-2-mas`), verify clean tests on `main`, and push `main` prior to cutting Track 3.
+

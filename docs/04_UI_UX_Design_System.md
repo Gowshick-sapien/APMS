@@ -1,6 +1,6 @@
 # APMS Control Tower - UI/UX Design System & Wireframes
 
-**Scope:** Deliverable `D3.6` — Five-View Dark-Industrial Observability Dashboard  
+**Scope:** Five-View Operational Observability Console  
 **Target Directory:** [src/frontend/](../src/frontend/)  
 **Architecture Principle:** Strict Read/Telemetry Observability Console — Surfaces live multi-agent deliberation traces, Proof-Carrying Trade (PCT) compliance gates, and cryptographic audit integrity with **zero manual order submission, trade editing, or approval override controls**.
 
@@ -8,7 +8,7 @@
 
 ## 1. Colour System
 
-APMS Control Tower implements a **Dual Light/Dark Theme with Dark-First Operational Control Tower Default**, controlled via `<html data-theme="dark|light">` and persisted in browser `localStorage` under the key `apms_theme`. The nine selected **Light Steel** colours serve as the foundational grayscale palette, assigned strictly by semantic role rather than used interchangeably.
+APMS Control Tower implements a **Dual Light/Dark Theme**, controlled via `<html data-theme="light|dark">` (defaulting to Light Mode) and persisted in browser `localStorage` under the key `apms_theme`. The nine selected **Light Steel** colours serve as the foundational grayscale palette, assigned strictly by semantic role rather than used interchangeably.
 
 ### 1.1 Light Steel Foundational Palette
 
@@ -28,22 +28,21 @@ APMS Control Tower implements a **Dual Light/Dark Theme with Dark-First Operatio
 
 ### 1.2 Theme Token Mapping (`src/frontend/src/design-system/tokens.css`)
 
-#### Dark Theme — Default Experience
-Dark mode is the default operational view, pairing deep neutral canvases with subtle `1px` structural borders to sustain high numerical contrast during extended log and deliberation inspection.
+The dual-theme system pairs clean neutral canvases with subtle `1px` structural borders to sustain high numerical contrast during extended log and deliberation inspection.
 
-| Design Token | CSS Variable | Dark Theme (`default`) | Light Theme | Application |
+| Design Token | CSS Variable | Light Theme (`default`) | Dark Theme | Application |
 | :--- | :--- | :--- | :--- | :--- |
-| `background` | `--background` | `#212529` | `#f8f9fa` | Main application canvas |
-| `sidebar` | `--sidebar` | `#343a40` | `#e9ecef` | Persistent navigation rail |
-| `surface` | `--surface` | `#343a40` | `#ffffff` | Cards, panels, drawers, topbar |
-| `surface-secondary` | `--surface-secondary` | `#495057` | `#f8f9fa` | Nested panels, table headers, inputs |
-| `surface-hover` | `--surface-hover` | `#495057` | `#e9ecef` | Hovered table rows and navigation items |
-| `border` | `--border` | `#495057` | `#dee2e6` | Default `1px` panel and table borders |
-| `border-strong` | `--border-strong` | `#6c757d` | `#ced4da` | Emphasized dividers, focused controls |
-| `text-primary` | `--text-primary` | `#f8f9fa` | `#212529` | Headings, KPI values, active table cells |
-| `text-secondary` | `--text-secondary` | `#ced4da` | `#495057` | Supporting labels, body prose |
-| `text-muted` | `--text-muted` | `#adb5bd` | `#6c757d` | Metadata, axis labels, column subheaders |
-| `text-disabled` | `--text-disabled` | `#6c757d` | `#adb5bd` | Disabled states, inactive controls |
+| `background` | `--background` | `#f8f9fa` | `#212529` | Main application canvas |
+| `sidebar` | `--sidebar` | `#e9ecef` | `#343a40` | Persistent navigation rail |
+| `surface` | `--surface` | `#ffffff` | `#343a40` | Cards, panels, drawers, topbar |
+| `surface-secondary` | `--surface-secondary` | `#f8f9fa` | `#495057` | Nested panels, table headers, inputs |
+| `surface-hover` | `--surface-hover` | `#e9ecef` | `#495057` | Hovered table rows and navigation items |
+| `border` | `--border` | `#dee2e6` | `#495057` | Default `1px` panel and table borders |
+| `border-strong` | `--border-strong` | `#ced4da` | `#6c757d` | Emphasized dividers, focused controls |
+| `text-primary` | `--text-primary` | `#212529` | `#f8f9fa` | Headings, KPI values, active table cells |
+| `text-secondary` | `--text-secondary` | `#495057` | `#ced4da` | Supporting labels, body prose |
+| `text-muted` | `--text-muted` | `#6c757d` | `#adb5bd` | Metadata, axis labels, column subheaders |
+| `text-disabled` | `--text-disabled` | `#adb5bd` | `#6c757d` | Disabled states, inactive controls |
 
 ### 1.3 Accent Colour
 
@@ -64,7 +63,7 @@ Operational, compliance, and verification states are encoded through four restra
 | **Success** | `NOMINAL` / `VERIFIED` | `--status-success` | `#23845B` | `PASS`, `APPROVED`, `APPROVE`, `VALID` audit chain, `0` breaches, `0` unsuitable trades, `CALM` regime |
 | **Warning** | `CAUTION` / `MODIFIED` | `--status-warning` | `#B7791F` | `ACCEPT_MODIFIED`, `DEFER`, `DEFERRED`, `REQUIRES_REVISION`, `ELEVATED_VOLATILITY` regime, drift/concentration near tolerance |
 | **Critical** | `BREACH` / `REJECTED` | `--status-critical` | `#C44747` | `REJECT`, `REJECTED`, `FAIL`, `BREACH`, `TAMPERED` audit chain, `CRISIS` regime, optimistic version-lock failure |
-| **Information** | `ADVISORY` / `SYSTEM` | `--status-info` | `#3978A8` | `SYMBOLIC_REPAIRED`, `COUNTERFACTUAL`, `MEMORY` / `KAFKA` bus indicators, SSE stream connected |
+| **Information** | `ADVISORY` / `SYSTEM` | `--status-info` | `#3978A8` | `ANALYST_LEVEL_2`, `COUNTERFACTUAL_BASELINE`, `MEMORY` / `KAFKA` bus indicators, SSE stream connected |
 
 - **Badge Rendering Rule:** Status badges use subtle tinted surfaces (`color-mix(in srgb, var(--status-*) 14%, transparent)`) with a crisp `1px` border (`color-mix(in srgb, var(--status-*) 38%, transparent)`) and readable status text.
 - **Multi-Modal Accessibility Rule:** Never convey status by colour alone; always pair with an explicit uppercase text label (`APPROVED`, `REJECTED`, `VALID`) and optionally a compact `12px–14px` geometric SVG icon. **Zero emojis** are permitted anywhere in the UI.
@@ -122,7 +121,7 @@ Persistent Left Navigation Rail (`220px` expanded / `64px` icon-collapsed on `--
 1. **System Overview** (`/`) -> Aggregate AUM, session clock, market regime, executed/rejected/deferred counts, **Safety Invariant Status Panel**, SSE live stream ticker, autonomous simulation runner.
 2. **Client Monitor** (`/clients`) -> 50-account filterable tabular grid (segment & risk profile) + unified per-client inspection drawer/panel (holdings, mandate constraints, target vs. actual weights, chronological NAV & rolling drawdown chart).
 3. **PCAP Inspector** (`/deliberations`) -> Filterable deliberation trace ledger (`APPROVE`, `ACCEPT_MODIFIED`, `REJECT`, `DEFER`, Level 1/2) opening the 6-stage Proposal v1 -> Challenger -> PM v2 -> Evidence -> Counterfactual -> Adjudication inspector.
-4. **Governance & Audit** (`/governance`) -> Searchable `ProofCarryingTrade` ledger (`DETERMINISTIC` / `SYMBOLIC_REPAIRED`, SHA-256 verification), expandable `POL-001`–`POL-012` compliance matrix, rejection reason filter, and cryptographic `AuditLedger` hash-chain verification view.
+4. **Governance & Audit** (`/governance`) -> Searchable `ProofCarryingTrade` ledger (`ANALYST_LEVEL_2` / `COUNTERFACTUAL_BASELINE`, SHA-256 verification), expandable `POL-001`–`POL-012` compliance matrix, rejection reason filter, and cryptographic `AuditLedger` hash-chain verification view.
 5. **Evaluation & Benchmarks** (`/evaluation`) -> `24 / 24` Scenario Oracle scorecard, comparative `Config A / B / C` (`MPI` vs. `PRR`, Sharpe, Max Drawdown) charts, 5-variant Ablation table, and Reference runtime breakdown.
 
 Persistent Top Telemetry Header (`52px` height on `--surface`, separated by `1px solid var(--border)`):
@@ -144,7 +143,7 @@ Persistent Top Telemetry Header (`52px` height on `--surface`, separated by `1px
 |  CLI  |--------------------------------------------------------------------------------------------------+
 |  PCP  | +-----------------+ +-----------------+ +-----------------+ +-----------------+ +---------------+ |
 |  GOV  | | Total AUM       | | Executed Trades | | Rejected/Defer  | | Deliberations   | | Runtime SLA   | |
-|  EVL  | | $ 50.68 M       | | 1,420           | | 48 / 12         | | 1,480           | | 34.2 s        | |
+|  EVL  | | ₹5.07Cr         | | 1,420           | | 48 / 12         | | 1,480           | | 34.2 s        | |
 |       | +-----------------+ +-----------------+ +-----------------+ +-----------------+ +---------------+ |
 |       |                                                                                                  |
 |       | +-------------------------------------------------------------+ +------------------------------+ |
@@ -165,8 +164,8 @@ Persistent Top Telemetry Header (`52px` height on `--surface`, separated by `1px
 +----------------------------------------------------------------------------------------------------------+
 | Client Roster Table (42% Width or Top Split)        | Client Portfolio & Trajectory Inspector (58%)       |
 |-----------------------------------------------------|----------------------------------------------------|
-| ID      | Segment | Risk | NAV ($)   | DrwDn | Ver  | CL-014 | Institutional Endowment | MODERATE_GROWTH   |
-| CL-001  | HNW     | CON  | 1,012,410 | 0.41% | v14  | NAV: $1,048,200 | Cash: 8.4% | Dur: 4.2y | HHI: 0.14 |
+| ID      | Segment | Risk | NAV       | DrwDn | Ver  | CL-014 | Institutional Endowment | MODERATE_GROWTH   |
+| CL-001  | HNW     | CON  | ₹10.12L   | 0.41% | v14  | NAV: ₹10,48,200.00 | Cash: 8.4% | Dur: 4.2y | HHI: 0.14 |
 | CL-014* | INST    | MOD  | 1,048,200 | 0.82% | v19  |----------------------------------------------------|
 | CL-015  | RET     | AGG  |   988,120 | 1.94% | v22  | [Recharts Dual Chart: NAV Trajectory & Drawdown %] |
 | ...     | ...     | ...  | ...       | ...   | ...  |----------------------------------------------------|
@@ -189,7 +188,7 @@ Persistent Top Telemetry Header (`52px` height on `--surface`, separated by `1px
 |-----------------------------------------------------|----------------------------------------------------|
 | Sess | Client | Lvl | Outcome          | Triggers   | DELIB: 8c4e...a12 | CL-032 | Session 142 | Level 2 |
 | 142  | CL-032 | L2  | ACCEPT_MODIFIED  | DRIFT,DUR  |----------------------------------------------------|
-| 142  | CL-007 | L2  | REJECT           | POL_BREACH | [1. Proposal v1]        BUY 120 HYG @ $76.40      |
+| 142  | CL-007 | L2  | REJECT           | POL_BREACH | [1. Proposal v1]        BUY 120 HYG @ ₹76.40      |
 | 141  | CL-019 | L1  | APPROVE          | REBAL      |   ->                                               |
 | ...  | ...    | ... | ...              | ...        | [2. Challenger Review]  HIGH: Duration + HY Limit  |
 |                                                     |   ->                                               |
@@ -209,11 +208,11 @@ Persistent Top Telemetry Header (`52px` height on `--surface`, separated by `1px
 | Trade Governance & Cryptographic Audit Trail                                                             |
 | Tabs: [Proof-Carrying Trades] [Rejections & Deferrals] [Cryptographic Audit Ledger]                      |
 +----------------------------------------------------------------------------------------------------------+
-| Filter: Client [All v] | Status: [All | APPROVED | REJECTED] | Mode: [All | DETERMINISTIC | SYMBOLIC]   |
+| Filter: Client [All v] | Status: [All | APPROVED | REJECTED] | Mode: [All | ANALYST_LEVEL_2 | COUNTERFACTUAL] |
 |----------------------------------------------------------------------------------------------------------|
-| PCT ID   | Client | Action / Inst | Qty | Mode             | SHA-256 Digest | Status   | Executed      |
-| pct-91a2 | CL-014 | BUY TLT       |  40 | DETERMINISTIC    | 9f8e...Valid   | APPROVED | [EXEC] $92.14 |
-| pct-91a3 | CL-007 | BUY HYG       | 120 | SYMBOLIC_REPAIRED| 4c1b...Valid   | REJECTED | [NONE] POL003 |
+| PCT ID   | Client | Action / Inst | Qty | Mode                    | SHA-256 Digest | Status   | Executed      |
+| pct-91a2 | CLT-014| BUY TLT       |  40 | COUNTERFACTUAL_BASELINE | 9f8e...Valid   | APPROVED | [EXEC] ₹92.14 |
+| pct-91a3 | CLT-007| BUY HYG       | 120 | ANALYST_LEVEL_2         | 4c1b...Valid   | REJECTED | [NONE] POL003 |
 |----------------------------------------------------------------------------------------------------------|
 | Expanded Row Compliance Matrix (POL-001 .. POL-012)                                                      |
 | [PASS] POL-001 Mandate Auth    [PASS] POL-002 Cash Floor       [FAIL] POL-003 High-Yield Cap             |
@@ -267,7 +266,7 @@ Persistent Top Telemetry Header (`52px` height on `--surface`, separated by `1px
 
 ## 6. Backend API-to-View Binding Matrix
 
-| Dashboard View | Primary REST / SSE Endpoints (`D3.5`) |
+| Dashboard View | Primary REST / SSE Endpoints |
 | :--- | :--- |
 | **Global Shell & Run Context** | `GET /api/v1/health`, `GET /api/v1/runs`, `POST /api/v1/runs`, `GET /api/v1/stream/events` |
 | **1. System Overview** | `GET /api/v1/runs/{run_id}`, `GET /api/v1/evaluation/summary`, `GET /api/v1/stream/events` |

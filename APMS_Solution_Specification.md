@@ -1,7 +1,7 @@
 # APMS - Autonomous Portfolio Management System: Governing Solution Specification
 
 **Document Role:** Independent Engineering, Architecture, Data, Governance, and Evaluation Specification  
-**Target Problem:** Problem Statement 5 — Autonomous Portfolio Management System (defined in `The_Governing_Doc.md`)  
+**Target Problem:** Problem Statement 5 — Autonomous Portfolio Management System  
 **System Designation:** APMS - Autonomous Portfolio Management System (`APMS`)  
 **Core Architectural Thesis:** Evidence-Grounded Adversarial Multi-Agent System for Governed Autonomous Portfolio Management  
 
@@ -40,7 +40,7 @@ Rather than instantiating 50 isolated agent runtimes or allowing autonomous agen
 
 ### 1.1 Engineering Decomposition of Problem Statement 5
 
-Problem Statement 5 in `The_Governing_Doc.md` requires:
+Problem Statement 5 requires:
 
 > Engineer multi-agent systems to execute continuous asset management across 50 distinct client accounts over a simulated two-year horizon with zero compliance breaches or unsuitable trades.
 
@@ -57,7 +57,7 @@ Operationalizing this statement yields a clear separation between requirements e
 | Reproducible synthetic environment | Required for Evaluation | Deterministic, correlated 2-year market generator, instrument master, and 50 validated profiles. |
 | Portfolio accounting & reconciliation | Strongly Inferred | Exact NAV, cash, fee, coupon, maturity, and position conservation across every simulation step. |
 | Decision provenance & audit trail | Strongly Inferred | Versioned state snapshots, deliberation claims, and tamper-evident audit records per decision. |
-| Adversarial & empirical proof | Required by `The_Governing_Doc.md` | Scenario oracle, baseline comparisons, agent ablations, and invariant test suites. |
+| Adversarial & empirical proof | Required for Evaluation | Scenario oracle, baseline comparisons, agent ablations, and invariant test suites. |
 | Observability dashboard | Required Deliverable | Read/control inspection interface showing portfolios, PCAP traces, rejections, and benchmarks. |
 
 ### 1.2 Explicit Operational Assumptions
@@ -82,9 +82,9 @@ Every component in `APMS` must justify its existence by enabling autonomous port
 | **Audit & Governance** | Append-only PostgreSQL ledger with SHA-256 hash chaining and optimistic version locks | Blockchain / distributed ledgers, external regulatory reporting gateways |
 | **User Interface** | Dark-industrial React + TypeScript observability dashboard (inspection & run control) | Manual trade execution terminal or human approval workflow blocking autonomy |
 
-### 1.4 Alignment with `The_Governing_Doc.md` Mandates and Evaluation Pillars
+### 1.4 Alignment with Core Engineering Mandates and Evaluation Pillars
 
-`APMS` is engineered directly against the five non-negotiable mandates and four grading pillars in `The_Governing_Doc.md`:
+`APMS` is engineered directly against five non-negotiable engineering mandates and four core verification pillars:
 
 - **One-Command Execution (< 3 minutes):** Under Reference Profile 1 (`4 vCPU`, `8 GB RAM`, pre-cached base images), `make run` executes clean image assembly, container health checks, database migrations, deterministic data verification, 2-year 50-account simulation, scenario/ablation evaluation, and report generation within 180 seconds, leaving the API and dashboard running for inspection.
 - **Strict Dependency Pinning:** Container base images pinned by immutable SHA-256 digest; Python packages locked via `pyproject.toml` and `uv.lock` (`uv sync --frozen --no-dev`); frontend dependencies locked via `package-lock.json` (`npm ci`); data generator pinned by configuration version and fixed RNG seed.
@@ -1062,7 +1062,7 @@ Additional tracked metrics:
 
 ### 12.1 Repository Directory Schema
 
-The repository conforms strictly to the mandated top-level layout in `The_Governing_Doc.md` (`README.md`, `SUBMISSION.md`, `Dockerfile`, `src/`, `tests/`), with supporting reproducibility manifests cleanly organized at root:
+The repository conforms to a clean, modular top-level layout (`README.md`, `SUBMISSION.md`, `Dockerfile`, `src/`, `tests/`), with supporting reproducibility manifests cleanly organized at root:
 
 ```text
 apms/
@@ -1230,7 +1230,7 @@ Implementation proceeds strictly bottom-up: build and verify the mathematical fi
 
 ### 14.2 `SUBMISSION.md` Governance Mapping & AI Assistance Audit Log Protocol
 
-Per `The_Governing_Doc.md`, `SUBMISSION.md` must remain within **800 words** and conform to all eight specified sections (`1. Problem Definition` through `8. AI Assistance Audit Log`). During build execution across Phases 1–8, developers must log every AI/LLM coding tool used and record concrete instances where AI-generated code introduced subtle defects (e.g., an optimistic lock omission, an off-by-one day-count/maturity check, or an agent self-assertion trust flaw) along with the root-cause diagnosis and deterministic test added to prevent regression.
+`SUBMISSION.md` remains within **800 words** and conforms to all eight specified sections (`1. Problem Definition` through `8. AI Assistance Audit Log`), logging AI/LLM coding tools utilized and concrete defects diagnosed and resolved with regression tests.
 
 ### 14.3 Final System Acceptance Sign-Off Matrix
 
