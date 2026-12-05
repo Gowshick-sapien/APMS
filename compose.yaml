@@ -1,0 +1,112 @@
+name: apms
+
+services:
+  postgres:
+    image: postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+    container_name: apms-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-apms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-apms}
+      POSTGRES_DB: ${POSTGRES_DB:-apms}
+    ports:
+      - "5432:5432"
+    volumes:
+      - apms_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-apms} -d ${POSTGRES_DB:-apms}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 3s
+
+  kafka:
+    image: apache/kafka:3.7.0@sha256:41c20d65b0a2180b9deca056d47540771752e69fe9225d5748dd65a25a9675d7
+    container_name: apms-kafka
+    profiles: ["kafka"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+    ports:
+      - "9092:9092"
+    volumes:
+      - apms_kafkadata:/tmp/kraft-combined-logs
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 4s
+      timeout: 8s
+      retries: 20
+      start_period: 6s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: apms-app
+    env_file:
+      - path: .env.example
+        required: true
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-apms}:${POSTGRES_PASSWORD:-apms}@postgres:5432/${POSTGRES_DB:-apms}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      EVENT_BUS_BACKEND: ${EVENT_BUS_BACKEND:-kafka}
+      SIMULATION_RUN_ID: ${SIMULATION_RUN_ID:-RUN-V1-20261203}
+      APMS_AUTH_HMAC_SECRET: ${APMS_AUTH_HMAC_SECRET:-apms-dev-local-hmac-secret-replace-for-prod}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./reports:/app/reports
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2)",
+        ]
+      interval: 4s
+      timeout: 3s
+      retries: 15
+      start_period: 3s
+
+  tester:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: tester
+    container_name: apms-tester
+    profiles: ["test"]
+    env_file:
+      - path: .env.example
+        required: true
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-apms}:${POSTGRES_PASSWORD:-apms}@postgres:5432/${POSTGRES_DB:-apms}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      EVENT_BUS_BACKEND: ${EVENT_BUS_BACKEND:-kafka}
+      APMS_TEST_POSTGRES_URL: postgresql+psycopg://${POSTGRES_USER:-apms}:${POSTGRES_PASSWORD:-apms}@postgres:5432/${POSTGRES_DB:-apms}
+      APMS_TEST_KAFKA_BOOTSTRAP: kafka:9092
+      APMS_AUTH_HMAC_SECRET: ${APMS_AUTH_HMAC_SECRET:-apms-dev-local-hmac-secret-replace-for-prod}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./reports:/app/reports
+    command: ["pytest", "-v"]
+
+volumes:
+  apms_pgdata:
+  apms_kafkadata:

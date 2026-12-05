@@ -1,0 +1,30 @@
+# Git & local metadata
+.git/
+.gitignore
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Environment & local databases
+.env
+*.db
+*.sqlite
+*.sqlite3
+local/
+
+# Frontend build outputs (built fresh inside Dockerfile Stage 1)
+src/frontend/node_modules/
+src/frontend/dist/
+
+# Reference planning/research docs not needed inside container image
+docs/
+*.docx
+*_Plan.md
+TheProjectIdeation.md
+The_Governing_Doc.md
