@@ -32,8 +32,13 @@ from apms.db.models import (
     SimulationRunRow,
 )
 from apms.db.session import create_db_engine, create_session_factory
-from apms.evaluation.ablation import run_ablation_suite
-from apms.evaluation.benchmark import load_cached_evaluation_world, run_comparative_benchmark
+from apms.evaluation.ablation import ABLATION_VARIANTS, run_ablation_suite
+from apms.evaluation.benchmark import (
+    BENCHMARK_CONFIGS,
+    evaluate_variants_batch,
+    load_cached_evaluation_world,
+    run_comparative_benchmark,
+)
 from apms.evaluation.metrics import compute_run_evaluation_metrics
 from apms.evaluation.scenarios import run_scenario_oracle_suite
 from apms.governance.audit_ledger import verify_audit_chain
@@ -362,6 +367,16 @@ def _build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--benchmark-sessions", type=int, default=30)
     p_eval.add_argument("--report-dir", type=Path, default=None)
 
+    p_pipe = sub.add_parser("pipeline", help="Run single-process dataset load, 500-session sim, and full evaluation.")
+    p_pipe.add_argument("--dataset-dir", type=Path, default=Path("datasets"))
+    p_pipe.add_argument("--database-url", type=str, default=None)
+    p_pipe.add_argument("--run-id", type=str, default=None)
+    p_pipe.add_argument("--sessions", type=int, default=500)
+    p_pipe.add_argument("--reset", action=argparse.BooleanOptionalAction, default=True)
+    p_pipe.add_argument("--backend", choices=["memory", "kafka"], default=None)
+    p_pipe.add_argument("--benchmark-sessions", type=int, default=30)
+    p_pipe.add_argument("--report-dir", type=Path, default=Path("reports"))
+
     p_serve = sub.add_parser("serve", help="Launch APMS FastAPI REST & SSE observability gateway.")
     p_serve.add_argument("--host", type=str, default="0.0.0.0")
     p_serve.add_argument("--port", type=int, default=8000)
@@ -371,6 +386,88 @@ def _build_parser() -> argparse.ArgumentParser:
     p_serve.add_argument("--frontend-dist", type=Path, default=Path("src/frontend/dist"))
 
     return parser
+
+
+def _execute_evaluation_suite(
+    *,
+    db_url: str,
+    run_id: str,
+    cfg: Settings,
+    include_scenarios: bool,
+    include_benchmarks: bool,
+    benchmark_sessions: int,
+    report_dir: Path | None,
+    dataset_dir: Path = Path("datasets"),
+) -> dict[str, Any]:
+    """Run metrics, optional 24-case oracle, and unified parallel benchmark/ablation suites."""
+    out_payload: dict[str, Any] = {}
+    precomputed_variants = None
+    world = None
+    if include_benchmarks:
+        world = load_cached_evaluation_world(dataset_dir, num_sessions=benchmark_sessions)
+        all_specs = (*BENCHMARK_CONFIGS, *ABLATION_VARIANTS)
+        prefixes = {
+            **{spec.variant_id: f"{run_id}-BENCH" for spec in BENCHMARK_CONFIGS},
+            **{spec.variant_id: f"{run_id}-ABL" for spec in ABLATION_VARIANTS},
+        }
+        precomputed_variants = evaluate_variants_batch(
+            world,
+            all_specs,
+            num_sessions=benchmark_sessions,
+            settings=cfg,
+            run_id_prefixes=prefixes,
+        )
+
+    engine = create_db_engine(db_url)
+    try:
+        ensure_schema(engine)
+        sf = create_session_factory(engine)
+        with sf() as db:
+            metrics_rep = compute_run_evaluation_metrics(db, run_id=run_id, persist=True)
+            out_payload["metrics"] = metrics_rep.model_dump(mode="json")
+            if include_scenarios:
+                oracle_rep = run_scenario_oracle_suite(
+                    db,
+                    run_id=f"{run_id}-ORACLE",
+                    settings=cfg,
+                    persist_results=True,
+                    report_dir=report_dir,
+                )
+                out_payload["oracle"] = {
+                    "passed_count": oracle_rep.passed_count,
+                    "total_scenarios": oracle_rep.total_scenarios,
+                    "pass_rate_pct": oracle_rep.pass_rate_pct,
+                }
+            if include_benchmarks and world is not None:
+                bench_rep = run_comparative_benchmark(
+                    db,
+                    run_id=f"{run_id}-BENCH",
+                    dataset_dir=dataset_dir,
+                    num_sessions=benchmark_sessions,
+                    world=world,
+                    settings=cfg,
+                    persist_results=True,
+                    report_dir=report_dir,
+                    precomputed_variants=precomputed_variants,
+                )
+                ablation_rep = run_ablation_suite(
+                    db,
+                    run_id=f"{run_id}-ABL",
+                    dataset_dir=dataset_dir,
+                    num_sessions=benchmark_sessions,
+                    world=world,
+                    baseline_config_c=bench_rep.variants["CONFIG_C_APMS_PCAP"],
+                    settings=cfg,
+                    persist_results=True,
+                    report_dir=report_dir,
+                    precomputed_variants=precomputed_variants,
+                )
+                out_payload["benchmark"] = bench_rep.model_dump(mode="json")
+                out_payload["ablation"] = ablation_rep.model_dump(mode="json")
+            db.commit()
+    finally:
+        engine.dispose()
+    return out_payload
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -422,53 +519,64 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "evaluate":
         db_url = base_cfg.database_url if args.database_url is None else args.database_url
         run_id = base_cfg.simulation_run_id if args.run_id is None else args.run_id
-        engine = create_db_engine(db_url)
-        try:
-            ensure_schema(engine)
-            sf = create_session_factory(engine)
-            with sf() as db:
-                metrics_rep = compute_run_evaluation_metrics(db, run_id=run_id, persist=True)
-                out_payload: dict[str, Any] = {"metrics": metrics_rep.model_dump(mode="json")}
-                if args.include_scenarios:
-                    oracle_rep = run_scenario_oracle_suite(
-                        db,
-                        run_id=f"{run_id}-ORACLE",
-                        settings=base_cfg,
-                        persist_results=True,
-                        report_dir=args.report_dir,
-                    )
-                    out_payload["oracle"] = {
-                        "passed_count": oracle_rep.passed_count,
-                        "total_scenarios": oracle_rep.total_scenarios,
-                        "pass_rate_pct": oracle_rep.pass_rate_pct,
-                    }
-                if args.include_benchmarks:
-                    world = load_cached_evaluation_world(num_sessions=int(args.benchmark_sessions))
-                    bench_rep = run_comparative_benchmark(
-                        db,
-                        run_id=f"{run_id}-BENCH",
-                        num_sessions=int(args.benchmark_sessions),
-                        world=world,
-                        settings=base_cfg,
-                        persist_results=True,
-                        report_dir=args.report_dir,
-                    )
-                    ablation_rep = run_ablation_suite(
-                        db,
-                        run_id=f"{run_id}-ABL",
-                        num_sessions=int(args.benchmark_sessions),
-                        world=world,
-                        baseline_config_c=bench_rep.variants["CONFIG_C_APMS_PCAP"],
-                        settings=base_cfg,
-                        persist_results=True,
-                        report_dir=args.report_dir,
-                    )
-                    out_payload["benchmark"] = bench_rep.model_dump(mode="json")
-                    out_payload["ablation"] = ablation_rep.model_dump(mode="json")
-                db.commit()
-            print(json.dumps(out_payload, indent=2))
-        finally:
-            engine.dispose()
+        out_payload = _execute_evaluation_suite(
+            db_url=db_url,
+            run_id=run_id,
+            cfg=base_cfg,
+            include_scenarios=bool(args.include_scenarios),
+            include_benchmarks=bool(args.include_benchmarks),
+            benchmark_sessions=int(args.benchmark_sessions),
+            report_dir=args.report_dir,
+        )
+        print(json.dumps(out_payload, indent=2))
+        return 0
+
+    if args.command == "pipeline":
+        cfg = base_cfg.model_copy(update={"event_bus_backend": args.backend}) if args.backend is not None else base_cfg
+        db_url = cfg.database_url if args.database_url is None else args.database_url
+        run_id = cfg.simulation_run_id if args.run_id is None else args.run_id
+
+        t_sim0 = time.perf_counter()
+        sim_res = asyncio.run(
+            run_combined_simulation(
+                database_url=db_url,
+                dataset_dir=args.dataset_dir,
+                simulation_run_id=run_id,
+                num_sessions=int(args.sessions),
+                reset=bool(args.reset),
+                settings=cfg,
+            )
+        )
+        sim_elapsed = round(time.perf_counter() - t_sim0, 3)
+
+        t_eval0 = time.perf_counter()
+        eval_payload = _execute_evaluation_suite(
+            db_url=db_url,
+            run_id=run_id,
+            cfg=cfg,
+            include_scenarios=True,
+            include_benchmarks=True,
+            benchmark_sessions=int(args.benchmark_sessions),
+            report_dir=args.report_dir,
+            dataset_dir=args.dataset_dir,
+        )
+        eval_elapsed = round(time.perf_counter() - t_eval0, 3)
+
+        print(
+            json.dumps(
+                {
+                    "simulation": asdict(sim_res),
+                    "oracle": eval_payload.get("oracle"),
+                    "benchmark_duration_sec": (eval_payload.get("benchmark") or {}).get("total_duration_sec"),
+                    "ablation_duration_sec": (eval_payload.get("ablation") or {}).get("total_duration_sec"),
+                    "pipeline_timing": {
+                        "simulation_sec": sim_elapsed,
+                        "evaluation_sec": eval_elapsed,
+                    },
+                },
+                indent=2,
+            )
+        )
         return 0
 
     if args.command == "serve":

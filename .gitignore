@@ -36,3 +36,4 @@ src/frontend/dist/
 # OS & Editor Artifacts
 .DS_Store
 Thumbs.db
+reports/last_run_runtime.json

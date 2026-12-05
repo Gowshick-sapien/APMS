@@ -6,7 +6,8 @@ FROM node:20-bookworm-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d
 WORKDIR /frontend
 
 COPY src/frontend/package.json src/frontend/package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci
 
 COPY src/frontend/ ./
 RUN npm run build
@@ -31,22 +32,26 @@ WORKDIR /app
 
 COPY --from=uv-bin /uv /uvx /usr/local/bin/
 
-COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --frozen --no-install-project --no-dev
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-install-project --no-dev
+
+COPY README.md ./
+COPY src/ ./src/
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev
 
 COPY alembic.ini ./
-COPY src/ ./src/
 COPY datasets/ ./datasets/
 COPY reports/ ./reports/
 COPY --from=frontend-builder /frontend/dist ./src/frontend/dist
-
-RUN uv sync --frozen --no-dev
 
 
 # Stage 3: Test target including pinned dev/test suite dependencies
 FROM python-base AS tester
 
-RUN uv sync --frozen --extra dev
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --extra dev
 COPY tests/ ./tests/
 
 CMD ["pytest", "-v"]

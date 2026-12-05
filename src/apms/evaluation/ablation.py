@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Mapping
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -20,6 +21,7 @@ from apms.evaluation.benchmark import (
     EvaluationVariantSpec,
     VariantEvaluationMetrics,
     evaluate_variant_on_cached_world,
+    evaluate_variants_batch,
     load_cached_evaluation_world,
 )
 
@@ -103,6 +105,7 @@ def run_ablation_suite(
     settings: Settings | None = None,
     persist_results: bool = True,
     report_dir: Path | None = DEFAULT_REPORTS_DIR,
+    precomputed_variants: Mapping[str, VariantEvaluationMetrics] | None = None,
 ) -> AblationSuiteReport:
     """Execute all 5 controlled PCAP ablations cleanly over shared cached series."""
     t0 = time.perf_counter()
@@ -121,15 +124,22 @@ def run_ablation_suite(
         else baseline_config_c
     )
 
-    ablations: dict[str, AblationDeltaEntry] = {}
-    for spec in ABLATION_VARIANTS:
-        m = evaluate_variant_on_cached_world(
+    if precomputed_variants is not None and all(s.variant_id in precomputed_variants for s in ABLATION_VARIANTS):
+        evaluated = {s.variant_id: precomputed_variants[s.variant_id] for s in ABLATION_VARIANTS}
+        from_precomputed = True
+    else:
+        evaluated = evaluate_variants_batch(
             active_world,
-            spec,
+            ABLATION_VARIANTS,
             num_sessions=num_sessions,
             settings=cfg,
-            run_id_prefix=run_id,
+            default_run_id_prefix=run_id,
         )
+        from_precomputed = False
+
+    ablations: dict[str, AblationDeltaEntry] = {}
+    for spec in ABLATION_VARIANTS:
+        m = evaluated[spec.variant_id]
         ablations[spec.variant_id] = AblationDeltaEntry(
             variant_id=spec.variant_id,
             display_name=spec.display_name,
@@ -148,7 +158,11 @@ def run_ablation_suite(
             delta_stale_escape_pct=round(m.stale_evidence_escape_rate_pct - baseline.stale_evidence_escape_rate_pct, 2),
         )
 
-    total_dur = round(time.perf_counter() - t0, 3)
+    total_dur = (
+        round(max((m.duration_sec for m in evaluated.values()), default=0.0), 3)
+        if from_precomputed
+        else round(time.perf_counter() - t0, 3)
+    )
     report = AblationSuiteReport(
         run_id=run_id,
         sessions_evaluated=min(num_sessions, active_world.max_session_loaded),

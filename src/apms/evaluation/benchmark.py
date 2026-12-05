@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import math
+import multiprocessing
+import os
 import time
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -1672,6 +1675,87 @@ def evaluate_variant_on_cached_world(
     )
 
 
+_MP_WORLD: CachedEvaluationWorld | None = None
+_MP_NUM_SESSIONS: int = DEFAULT_BENCHMARK_SESSIONS
+
+
+def _init_variant_worker(world: CachedEvaluationWorld, num_sessions: int) -> None:
+    global _MP_WORLD, _MP_NUM_SESSIONS
+    _MP_WORLD = world
+    _MP_NUM_SESSIONS = num_sessions
+
+
+def _serialize_settings_for_worker(cfg: Settings) -> dict[str, Any]:
+    data = cfg.model_dump(mode="python")
+    data["apms_auth_hmac_secret"] = cfg.apms_auth_hmac_secret.get_secret_value()
+    return data
+
+
+def _run_variant_worker(
+    args: tuple[EvaluationVariantSpec, dict[str, Any], str],
+) -> VariantEvaluationMetrics:
+    spec, settings_data, run_id_prefix = args
+    if _MP_WORLD is None:
+        raise RuntimeError("Worker CachedEvaluationWorld was not initialized.")
+    cfg = Settings.model_validate(settings_data)
+    return evaluate_variant_on_cached_world(
+        _MP_WORLD,
+        spec,
+        num_sessions=_MP_NUM_SESSIONS,
+        settings=cfg,
+        run_id_prefix=run_id_prefix,
+    )
+
+
+def evaluate_variants_batch(
+    world: CachedEvaluationWorld,
+    specs: Sequence[EvaluationVariantSpec],
+    *,
+    num_sessions: int = DEFAULT_BENCHMARK_SESSIONS,
+    settings: Settings | None = None,
+    run_id_prefixes: Mapping[str, str] | None = None,
+    default_run_id_prefix: str = "BENCH",
+    max_workers: int | None = None,
+) -> dict[str, VariantEvaluationMetrics]:
+    """Evaluate independent variant specs in parallel worker processes when safe, else sequentially."""
+    cfg = get_settings() if settings is None else settings
+    spec_list = list(specs)
+    if not spec_list:
+        return {}
+
+    cpu_count = os.cpu_count() or 1
+    env_seq = os.environ.get("APMS_EVAL_SEQUENTIAL", "").strip().lower() in {"1", "true", "yes"}
+    worker_target = min(len(spec_list), max_workers if max_workers is not None else cpu_count, 4)
+
+    if env_seq or len(spec_list) <= 1 or worker_target <= 1:
+        return {
+            spec.variant_id: evaluate_variant_on_cached_world(
+                world,
+                spec,
+                num_sessions=num_sessions,
+                settings=cfg,
+                run_id_prefix=(run_id_prefixes or {}).get(spec.variant_id, default_run_id_prefix),
+            )
+            for spec in spec_list
+        }
+
+    settings_payload = _serialize_settings_for_worker(cfg)
+    tasks = [
+        (spec, settings_payload, (run_id_prefixes or {}).get(spec.variant_id, default_run_id_prefix))
+        for spec in spec_list
+    ]
+    start_method = "forkserver" if "forkserver" in multiprocessing.get_all_start_methods() else "spawn"
+    mp_ctx = multiprocessing.get_context(start_method)
+    with ProcessPoolExecutor(
+        max_workers=worker_target,
+        mp_context=mp_ctx,
+        initializer=_init_variant_worker,
+        initargs=(world, num_sessions),
+    ) as pool:
+        results = list(pool.map(_run_variant_worker, tasks))
+    return {res.variant_id: res for res in results}
+
+
 def run_comparative_benchmark(
     db: Session | None = None,
     *,
@@ -1682,23 +1766,26 @@ def run_comparative_benchmark(
     settings: Settings | None = None,
     persist_results: bool = True,
     report_dir: Path | None = DEFAULT_REPORTS_DIR,
+    precomputed_variants: Mapping[str, VariantEvaluationMetrics] | None = None,
 ) -> BenchmarkSuiteReport:
     """Execute Configurations A, B, and C cleanly on identical cached series and emit JSON/MD reports."""
     t0 = time.perf_counter()
     cfg = get_settings() if settings is None else settings
     active_world = load_cached_evaluation_world(dataset_dir, num_sessions=num_sessions) if world is None else world
 
-    variants: dict[str, VariantEvaluationMetrics] = {}
-    for spec in BENCHMARK_CONFIGS:
-        variants[spec.variant_id] = evaluate_variant_on_cached_world(
+    if precomputed_variants is not None and all(c.variant_id in precomputed_variants for c in BENCHMARK_CONFIGS):
+        variants = {c.variant_id: precomputed_variants[c.variant_id] for c in BENCHMARK_CONFIGS}
+        total_dur = round(max((m.duration_sec for m in variants.values()), default=0.0), 3)
+    else:
+        variants = evaluate_variants_batch(
             active_world,
-            spec,
+            BENCHMARK_CONFIGS,
             num_sessions=num_sessions,
             settings=cfg,
-            run_id_prefix=run_id,
+            default_run_id_prefix=run_id,
         )
+        total_dur = round(time.perf_counter() - t0, 3)
 
-    total_dur = round(time.perf_counter() - t0, 3)
     report = BenchmarkSuiteReport(
         run_id=run_id,
         sessions_evaluated=min(num_sessions, active_world.max_session_loaded),
@@ -1777,6 +1864,7 @@ __all__ = [
     "EvaluationVariantSpec",
     "VariantEvaluationMetrics",
     "evaluate_variant_on_cached_world",
+    "evaluate_variants_batch",
     "load_cached_evaluation_world",
     "run_comparative_benchmark",
 ]
