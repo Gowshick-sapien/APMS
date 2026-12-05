@@ -125,8 +125,8 @@ export function GovernanceAuditPage({ activeRunId }: { activeRunId: string | nul
                   </select>
                   <select className="control-select" value={modeFilter} onChange={(e) => setModeFilter(e.target.value)}>
                     <option value="">All Modes</option>
-                    <option value="DETERMINISTIC">DETERMINISTIC</option>
-                    <option value="SYMBOLIC_REPAIRED">SYMBOLIC_REPAIRED</option>
+                    <option value="ANALYST_LEVEL_2">ANALYST_LEVEL_2</option>
+                    <option value="COUNTERFACTUAL_BASELINE">COUNTERFACTUAL_BASELINE</option>
                   </select>
                 </>
               ) : null}

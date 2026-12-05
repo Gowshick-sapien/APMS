@@ -74,16 +74,17 @@ export function DeliberationsInspectorPage({ activeRunId }: { activeRunId: strin
           <input
             type="text"
             className="control-input mono"
-            placeholder="Client ID (e.g. CL-001)"
+            placeholder="Client ID (e.g. CLT-001)"
             value={clientIdFilter}
             onChange={(e) => setClientIdFilter(e.target.value)}
           />
           <select className="control-select" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
             <option value="">All Outcomes</option>
-            <option value="APPROVE">APPROVE</option>
+            <option value="ACCEPT">ACCEPT</option>
             <option value="ACCEPT_MODIFIED">ACCEPT_MODIFIED</option>
             <option value="REJECT">REJECT</option>
             <option value="DEFER">DEFER</option>
+            <option value="HOLD">HOLD</option>
           </select>
           <select className="control-select" value={level} onChange={(e) => setLevel(e.target.value)}>
             <option value="">All Levels</option>
