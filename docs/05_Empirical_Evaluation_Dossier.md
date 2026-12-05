@@ -76,3 +76,27 @@ Every ablated mechanism causes a distinct, measurable regression: removing `Chal
   - **Total end-to-end duration:** **`168.812 s`** (`<= 180 s` hard ceiling: **`true`**).
 - **Kafka-less Fallback (`EVENT_BUS_BACKEND=memory`):** **`105.352 s`** total (`<= 180 s`).
 - **Full Containerized Verification Suite (`apms-tester` against live PostgreSQL 16 + Kafka KRaft):** **`123 passed, 0 failed, 0 skipped`** (`204.46 s`).
+
+---
+
+## 6. Automated Invariant Verification Suite (`123` Tests across `31` Modules)
+
+Beyond runtime benchmarks, every mathematical, fiduciary, cryptographic, and concurrency invariant is continuously verified by an automated `pytest` suite (`31` modules across `6` directories under [`tests/`](../tests/)):
+
+### 6.1 Invariant-to-Test Traceability Matrix
+
+| System Invariant | Verification Scope | Test Module(s) |
+| :--- | :--- | :--- |
+| **Financial Math & Zero-Generator Isolation** | `ACT/365F` DCF, `brentq` YTM, corporate action cash flows, and static AST checks prohibiting runtime imports from `data/generator/`. | [test_d2_1_pricing.py](../tests/financial/test_d2_1_pricing.py), [test_d2_2_accounting.py](../tests/financial/test_d2_2_accounting.py) |
+| **Double-Entry NAV Conservation (`< 1e-6`)** | Zero cash overdraft, zero shorting, exact `NAV = Cash + MTM`, and `1,200`-step randomized trade/corporate-action conservation. | [test_d2_2_accounting.py](../tests/financial/test_d2_2_accounting.py), [test_d2_4_execution.py](../tests/governance/test_d2_4_execution.py) |
+| **Convex Optimization & Drawdown Defense** | Global tick covariance SPD stability, `CVXPY`/`CLARABEL` feasibility across all `5` archetypes, and downgrade liquidation fallbacks. | [test_d2_3_optimization.py](../tests/financial/test_d2_3_optimization.py) |
+| **Policy Gate (`POL-001`–`POL-012`) & `PCT` Integrity** | Deterministic rule evaluation, counterfactual risk delta checks, canonical SHA-256 `PCT` digests, and `POL-012` version locks. | [test_d0_2_policies.py](../tests/governance/test_d0_2_policies.py), [test_d2_5_counterfactual.py](../tests/governance/test_d2_5_counterfactual.py), [test_d2_6_pct.py](../tests/governance/test_d2_6_pct.py) |
+| **HMAC Single-Use Authorization & Audit Chain** | Token replay rejection, zero authorization bypasses, and cryptographic hash-chain tamper detection across `AuditLedger`. | [test_d2_7_compliance_and_auth.py](../tests/governance/test_d2_7_compliance_and_auth.py), [test_d2_8_audit_ledger.py](../tests/governance/test_d2_8_audit_ledger.py) |
+| **Bounded `PCAP v1.0` & Agent Contracts** | Six agent roles, structured `AdjudicationResult` scoring, `ReasoningProvider` protocols, and `LangGraph` cycle/revision limits. | [test_d2_9_llm_protocols.py](../tests/unit/test_d2_9_llm_protocols.py), [test_d2_10_agents.py](../tests/unit/test_d2_10_agents.py), [test_d2_11_pcap_scoring.py](../tests/unit/test_d2_11_pcap_scoring.py), [test_d2_12_langgraph_workflow.py](../tests/integration/test_d2_12_langgraph_workflow.py) |
+| **Transactional Outbox & Kafka/Memory Parity** | PostgreSQL `SKIP LOCKED` outbox relay, idempotent `event_id` handling, and bit-identical `50 x 500` Kafka vs. In-Memory parity. | [test_d0_3_db_and_migrations.py](../tests/integration/test_d0_3_db_and_migrations.py), [test_d2_13_messaging.py](../tests/integration/test_d2_13_messaging.py), [test_event_parity.py](../tests/scenarios/test_event_parity.py) |
+| **Dataset Determinism & Manifest Integrity** | Fixed-seed reproducibility, `50`-client/`36`-instrument invariants, SHA-256 manifest tamper rejection, and `24`-scenario oracle specs. | [test_d1_1_config_and_seeds.py](../tests/simulation/test_d1_1_config_and_seeds.py), [test_d1_5_validation_and_manifest.py](../tests/simulation/test_d1_5_validation_and_manifest.py), [test_d1_6_scenarios.py](../tests/simulation/test_d1_6_scenarios.py) |
+| **End-to-End Pipeline, Benchmarks & UI Lock** | Combined pipeline, `24/24` oracle, `Config A/B/C` + `5` ablations, `HTTP 405`/`409` API/SSE guards, SPA hydration, and docs audit. | [test_combined_pipeline.py](../tests/scenarios/test_combined_pipeline.py), [test_oracle_suite.py](../tests/scenarios/test_oracle_suite.py), [test_benchmark_and_ablation.py](../tests/scenarios/test_benchmark_and_ablation.py), [test_d3_5_api_and_sse.py](../tests/integration/test_d3_5_api_and_sse.py), [test_d3_6_frontend_bundle.py](../tests/integration/test_d3_6_frontend_bundle.py), [test_d3_9_docs_audit.py](../tests/unit/test_d3_9_docs_audit.py) |
+
+### 6.2 Verification Execution Commands
+- **Containerized Full Suite (PostgreSQL 16 + Kafka KRaft):** `make test` (Linux/macOS/WSL) or `.\make.bat test` (Windows PowerShell).
+- **Local Python Suite:** `uv run pytest -v` (or `python -m pytest -v`).
