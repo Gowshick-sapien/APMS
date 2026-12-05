@@ -215,7 +215,7 @@ async def test_live_kafka_kraft_parity_when_configured(tmp_path: Path) -> None:
     try:
         await bus.publish(ev)
         seen: list[EventEnvelope] = []
-        for _ in range(15):
+        for _ in range(45):
             batch = await consumer.poll_and_process(timeout_ms=400)
             seen.extend(res.envelope for res in batch if res.accepted)
             if any(x.event_id == ev.event_id for x in seen):
