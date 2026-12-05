@@ -148,12 +148,11 @@ def get_ablation_results(
     fallback = _read_json_if_exists(runtime.report_dir / "ablation_report.json")
     if fallback is not None:
         raw_abls = fallback.get("ablations", {})
+        abls: list[dict[str, Any]] = []
         if isinstance(raw_abls, dict):
             abls = [dict(v) if isinstance(v, dict) else {"value": v} for v in raw_abls.values()]
         elif isinstance(raw_abls, list):
             abls = [dict(v) for v in raw_abls if isinstance(v, dict)]
-        else:
-            abls = []
         return AblationResultsResponse(
             run_id=str(fallback.get("run_id", "")),
             variants_count=len(abls),
