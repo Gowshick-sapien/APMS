@@ -179,20 +179,23 @@ class OutboxRelay:
             polled = len(rows)
 
             published_ids: list[UUID] = []
-            for row in rows:
-                envelope = _row_to_envelope(row)
-                try:
-                    await self._event_bus.publish(envelope)
-                except Exception as exc:
-                    row.retry_count += 1
-                    row.last_error = str(exc)[:1000]
-                    failed += 1
-                    if row.retry_count >= self._max_retries:
-                        exhausted += 1
-                    backoff_needed = max(backoff_needed, self.compute_backoff_seconds(row.retry_count))
-                else:
-                    published_ids.append(row.event_id)
-                    published += 1
+            if rows:
+                envelopes = [_row_to_envelope(r) for r in rows]
+                results = await asyncio.gather(
+                    *(self._event_bus.publish(env) for env in envelopes),
+                    return_exceptions=True,
+                )
+                for row, outcome in zip(rows, results, strict=True):
+                    if isinstance(outcome, BaseException):
+                        row.retry_count += 1
+                        row.last_error = str(outcome)[:1000]
+                        failed += 1
+                        if row.retry_count >= self._max_retries:
+                            exhausted += 1
+                        backoff_needed = max(backoff_needed, self.compute_backoff_seconds(row.retry_count))
+                    else:
+                        published_ids.append(row.event_id)
+                        published += 1
 
             if published_ids:
                 pub_ts = utc_now()
