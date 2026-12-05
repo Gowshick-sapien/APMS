@@ -10,7 +10,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from apms.config import Settings
@@ -709,6 +709,12 @@ def test_ast_boundary_no_data_generator_imports() -> None:
 async def test_live_postgresql_16_and_kafka_mini_simulation() -> None:
     pg_url = os.environ["APMS_TEST_POSTGRES_URL"]
     kafka_bootstrap = os.environ["APMS_TEST_KAFKA_BOOTSTRAP"]
+
+    clean_eng = create_db_engine(pg_url)
+    Base.metadata.drop_all(clean_eng)
+    with clean_eng.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
+    clean_eng.dispose()
 
     env = os.environ.copy()
     env["DATABASE_URL"] = pg_url

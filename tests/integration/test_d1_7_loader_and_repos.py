@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from apms.data.repositories import (
     ClientRepository,
@@ -22,6 +22,7 @@ from apms.data.repositories import (
 )
 from apms.data.validation.runner import DEFAULT_DATASET_DIR
 from apms.db.models import (
+    Base,
     ClientMandateRow,
     ClientRow,
     InstrumentPriceRow,
@@ -34,6 +35,12 @@ from apms.db.session import create_db_engine, create_session_factory, session_sc
 
 
 def _verify_bulk_load_and_repos(db_url: str) -> None:
+    clean_eng = create_db_engine(db_url)
+    Base.metadata.drop_all(clean_eng)
+    with clean_eng.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
+    clean_eng.dispose()
+
     env = os.environ.copy()
     env["DATABASE_URL"] = db_url
     subprocess.run(

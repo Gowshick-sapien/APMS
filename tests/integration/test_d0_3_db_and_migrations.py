@@ -491,6 +491,11 @@ def test_live_postgresql_16_migrations_and_constraints() -> None:
     from sqlalchemy import text
 
     pg_url = os.environ["APMS_TEST_POSTGRES_URL"]
+    clean_eng = create_db_engine(pg_url)
+    Base.metadata.drop_all(clean_eng)
+    with clean_eng.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
+    clean_eng.dispose()
     _run_alembic_roundtrip(pg_url)
     _exercise_db_constraints(pg_url, use_alembic_schema=True)
 
