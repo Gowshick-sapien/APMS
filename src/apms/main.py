@@ -354,6 +354,14 @@ def _build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--benchmark-sessions", type=int, default=30)
     p_eval.add_argument("--report-dir", type=Path, default=None)
 
+    p_serve = sub.add_parser("serve", help="Launch APMS FastAPI REST & SSE observability gateway.")
+    p_serve.add_argument("--host", type=str, default="0.0.0.0")
+    p_serve.add_argument("--port", type=int, default=8000)
+    p_serve.add_argument("--database-url", type=str, default=None)
+    p_serve.add_argument("--dataset-dir", type=Path, default=Path("datasets"))
+    p_serve.add_argument("--report-dir", type=Path, default=Path("reports"))
+    p_serve.add_argument("--frontend-dist", type=Path, default=Path("src/frontend/dist"))
+
     return parser
 
 
@@ -453,6 +461,21 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(out_payload, indent=2))
         finally:
             engine.dispose()
+        return 0
+
+    if args.command == "serve":
+        import uvicorn
+
+        from apms.api.app import create_app
+
+        app = create_app(
+            database_url=args.database_url,
+            settings=base_cfg,
+            dataset_dir=args.dataset_dir,
+            report_dir=args.report_dir,
+            frontend_dist_dir=args.frontend_dist,
+        )
+        uvicorn.run(app, host=str(args.host), port=int(args.port))
         return 0
 
     return 1
