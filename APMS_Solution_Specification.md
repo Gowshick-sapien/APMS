@@ -247,28 +247,51 @@ Every client account $c \in \lbrace 1, \dots, 50 \rbrace$ maintains a strict led
 
 **1. Canonical Portfolio Net Asset Value Identity (Continuous Invariant):**
 Because all holdings mark using authoritative dirty prices ($P^{\text{dirty}}_{i,t} = P^{\text{clean}}_{i,t} + AI_{i,t}$):
-$$NAV_{c,t} = Cash_{c,t} + \sum_{i \in \mathcal{I}_{\text{holdings}}} Q_{c,i,t} \cdot P^{\text{dirty}}_{i,t}$$
+
+$$
+NAV_{c,t} = Cash_{c,t} + \sum_{i \in \mathcal{I}_{\text{holdings}}} Q_{c,i,t} \cdot P^{\text{dirty}}_{i,t}
+$$
+
 where $Q_{c,i,t} \ge 0$ (long-only portfolios; short selling prohibited in all client mandates) and $P^{\text{dirty}}_{i,t} > 0$ for active holdings.
 
 **2. Post-Trade Cash Conservation Identity:**
-For any executed trade on instrument $i$ with fill quantity $Q_{\text{fill}} > 0$, execution price $P_{\text{exec}} = P^{\text{dirty}}_{i,t} \cdot (1 + s \cdot \text{slippage}_{i,t})$, and explicit commission/fee $Fee_{i,t} \ge 0$:
-$$Cash_{c,\text{after}} = Cash_{c,\text{before}} - s \cdot (Q_{\text{fill}} \cdot P_{\text{exec}}) - Fee_{i,t}$$
+For any executed trade on instrument $i$ with fill quantity $Q_{\text{fill}} > 0$ and explicit commission/fee $Fee_{i,t} \ge 0$:
+
+$$
+P_{\text{exec}} = P^{\text{dirty}}_{i,t} \cdot (1 + s \cdot \text{slippage}_{i,t}), \qquad Cash_{c,\text{after}} = Cash_{c,\text{before}} - s \cdot (Q_{\text{fill}} \cdot P_{\text{exec}}) - Fee_{i,t}
+$$
+
 where $s = +1$ for `BUY` and $s = -1$ for `SELL`. Every execution must satisfy $Cash_{c,\text{after}} \ge 0$ and $Q_{c,i,\text{after}} \ge 0$. Signed `realized_pnl` across sells, maturities, and default settlements follows:
-$$\text{realized pnl} = Q_{\text{settled}} \cdot (\text{net settlement price per unit} - \text{cost basis dirty price})$$
+
+$$
+\text{realized pnl} = Q_{\text{settled}} \cdot (\text{net settlement price per unit} - \text{cost basis dirty price})
+$$
+
 so asset disposal or default below cost yields a strictly negative realized loss.
 
 **3. Corporate Actions and Universal Return Identity:**
 All fixed-income coupons follow schedule-driven payment sessions (`instruments.coupon_sessions`) with exact `ACT/365F` period cash:
-$$CashFlowPaid^{\text{coupon}}_{i,t} = \text{Par}_i \cdot \text{coupon rate}_i \cdot \frac{\text{CalendarDays}(D_{\text{last coupon}}, D_t)}{365}$$
+
+$$
+CashFlowPaid^{\text{coupon}}_{i,t} = \text{Par}_i \cdot \text{coupon rate}_i \cdot \frac{\text{CalendarDays}(D_{\text{last coupon}}, D_t)}{365}
+$$
+
 crediting $Cash_{c,t} \leftarrow Cash_{c,t} + Q_{c,i,t} \cdot CashFlowPaid^{\text{coupon}}_{i,t}$ while resetting end-of-session $AI_{i,t}$ to `0.0`.
 On maturity session $t = T_{\text{mat},i}$, final principal `Par_i` (plus any final scheduled coupon) populates `principal_or_recovery_paid` and settles into operating cash ($Cash_{c,t} \leftarrow Cash_{c,t} + Q_{c,i,t} \cdot \text{principal or recovery paid}$, $Q_{c,i,t} \leftarrow 0$).
 On issuer default events (`credit_tier = 10`, $\rho_i = 0.45$), the defaulted instrument bypasses ordinary credit-spread evolution and DCF valuation, records `principal_or_recovery_paid = \rho_i \cdot \text{Par}_i` alongside `default_recovery_ref_price`, settles immediately into operating cash ($Cash_{c,t} \leftarrow Cash_{c,t} + Q_{c,i,t} \cdot \rho_i \cdot \text{Par}_i$, $Q_{c,i,t} \leftarrow 0$), and prevents double-counting defaulted claim value alongside recovery proceeds.
 With $CashFlowPaid_{i,t} = \text{coupon cash paid}_{i,t} + \text{principal or recovery paid}_{i,t}$, total asset return uses the single continuous identity across coupons, maturities, defaults, and ordinary days:
-$$R_{i,t} = \frac{P^{\text{dirty}}_{i,t} - P^{\text{dirty}}_{i,t-1} + CashFlowPaid_{i,t}}{P^{\text{dirty}}_{i,t-1}}$$
+
+$$
+R_{i,t} = \frac{P^{\text{dirty}}_{i,t} - P^{\text{dirty}}_{i,t-1} + CashFlowPaid_{i,t}}{P^{\text{dirty}}_{i,t-1}}
+$$
 
 **4. Fixed-Income Cash-Flow Valuation & Positivity-Preserving Fund Dynamics:**
 Direct fixed-income bonds (`GOV_BOND`, `CORP_BOND`) are priced via deterministic discounted cash flows (DCF) over actual calendar days (`ACT/365F`) across a 3-node interpolated sovereign curve (`policy_rate`, `yield_2y`, `yield_10y`) plus instrument credit spread:
-$$P^{\text{dirty}}_{i,t} = \sum_{m: D_m > D_t} \frac{CF_m}{(1 + y_t(\tau_m) + s_{i,t})^{\tau_m}}, \qquad P^{\text{clean}}_{i,t} = P^{\text{dirty}}_{i,t} - AI_{i,t}$$
+
+$$
+P^{\text{dirty}}_{i,t} = \sum_{m: D_m > D_t} \frac{CF_m}{(1 + y_t(\tau_m) + s_{i,t})^{\tau_m}}, \qquad P^{\text{clean}}_{i,t} = P^{\text{dirty}}_{i,t} - AI_{i,t}
+$$
+
 with analytical modified duration/convexity derived directly from cash flows, annualized YTM solved via frozen `scipy.optimize.brentq` (`[0.0001, 1.0000]`, `xtol=1e-10`, `maxiter=100`, single bracket widening `[-0.05, 5.00]`), and explicit `1e-4` bps-to-decimal unit scaling for spread drift/shocks (`tier_stress_mult = 1.40` for `TIER_3_LOW` under `CREDIT_LIQUIDITY_STRESS`). Perpetual funds (`BOND_ETF`, `EQUITY_ETF`) evolve via positivity-preserving exponential return compounding $P_{i,t} = P_{i,t-1} \cdot \exp(r_{i,t})$, guaranteeing strictly positive prices without arbitrary floor clamping.
 
 ### 3.3 Portfolio Risk and Performance Metrics
@@ -286,7 +309,9 @@ At every daily valuation step $t$, the deterministic `RiskEngine` computes per-c
 
 When a management trigger fires for client $c$, the `OptimizationService` inside the `Portfolio Manager` solves a convex quadratic rebalancing problem via `CVXPY`:
 
-$$\max_{\mathbf{w} \in \mathbb{R}^{|\mathcal{I}|}} \left( \mathbf{w}^T \hat{\boldsymbol{\mu}}_t - \frac{\lambda_c}{2} \mathbf{w}^T \hat{\Sigma}_t \mathbf{w} - \kappa_{\text{tc}} \sum_{i \in \mathcal{I}} \tau_i |w_i - w_{c,i,t}| - \gamma_{\text{drift}} \|\mathbf{A}\mathbf{w} - \mathbf{w}^{\text{target}}_c\|_2^2 \right)$$
+$$
+\max_{\mathbf{w} \in \mathbb{R}^{|\mathcal{I}|}} \left( \mathbf{w}^T \hat{\boldsymbol{\mu}}_t - \frac{\lambda_c}{2} \mathbf{w}^T \hat{\Sigma}_t \mathbf{w} - \kappa_{\text{tc}} \sum_{i \in \mathcal{I}} \tau_i |w_i - w_{c,i,t}| - \gamma_{\text{drift}} \|\mathbf{A}\mathbf{w} - \mathbf{w}^{\text{target}}_c\|_2^2 \right)
+$$
 
 subject to client-mandate feasible polytope $\mathcal{W}_c$:
 - $\sum_{i \in \mathcal{I}} w_i = 1$ and $w_i \ge 0 \;\; \forall i$ (fully invested long-only allocation including cash)
@@ -641,7 +666,10 @@ In Stage 4, the `Decision Adjudicator` evaluates each material claim across six 
 - **Independence Check:** Claims derived from the exact same unverified assumption or repeating the same single metric are deduplicated so multi-agent repetition never inflates weight.
 
 Claims are prioritized via the composite evidence score:
-$$E = 0.25 V + 0.20 R + 0.15 F + 0.20 A + 0.20 M$$
+
+$$
+E = 0.25 V + 0.20 R + 0.15 F + 0.20 A + 0.20 M
+$$
 
 **Non-Compensatory Adjudication Rules (Hard Safety Safeguards):**
 1. **Zero Averaging Over Hard Violations:** A verified `CRITICAL` challenge indicating a hard restriction breach immediately forces `REJECT` regardless of high expected return or high $E$ scores on proposer claims.
@@ -667,7 +695,9 @@ $$E = 0.25 V + 0.20 R + 0.15 F + 0.20 A + 0.20 M$$
 
 Before any candidate trade enters compliance authorization (and also callable by the `Challenger` and `Adjudicator` during `PCAP`), `src/apms/governance/counterfactual.py` creates an isolated in-memory deep copy of the client's committed portfolio and simulates the exact post-trade state:
 
-$$\text{Portfolio}_{\text{after}} = \text{ApplyTrade}(\text{Portfolio}_{\text{before}}, \text{ProposedTrade}, \text{MarketSnapshot}_t)$$
+$$
+\text{Portfolio}_{\text{after}} = \text{ApplyTrade}(\text{Portfolio}_{\text{before}}, \text{ProposedTrade}, \text{MarketSnapshot}_t)
+$$
 
 It deterministically computes:
 - Pre-trade and post-trade `NAV`, `Cash`, and dynamic `liquidity_ratio` ($L_{c,t}$, accounting for execution price, bid-ask slippage, transaction fees, and dynamic liquidity haircuts $h_{i,t}$).
@@ -821,7 +851,11 @@ Only triggered accounts enter the `LangGraph` + `PCAP` workflow, preserving cont
 The `ExecutionSimulator` (`src/apms/simulation/execution.py`) enforces realistic financial execution mechanics:
 - **Execution Gate Verification:** Rejects any call lacking a valid, unconsumed `AuthorizationToken` verified against `compliance_checks`.
 - **Execution Price & Slippage:** Incorporates regime-dependent half-spread cost:
-  $$P_{\text{exec}} = P_{i,t} \cdot \left(1 + s \cdot \frac{\text{effective spread bps}_{i,t}}{20000}\right)$$
+
+  $$
+  P_{\text{exec}} = P_{i,t} \cdot \left(1 + s \cdot \frac{\text{effective spread bps}_{i,t}}{20000}\right)
+  $$
+
   where $\text{effective spread bps}_{i,t}$ scales upward under `LIQUIDITY_STRESS`.
 - **Explicit Transaction Fees:** Fixed-income vs. ETF brokerage/clearing bps fee deducted from cash.
 - **Atomic Settlement:** Cash, holding quantity, realized/unrealized PnL, `portfolio_version = portfolio_version + 1`, outbox event, and audit hash-chain record all commit in a single PostgreSQL `SERIALIZABLE`/`READ COMMITTED` transaction with `SELECT ... FOR UPDATE` row lock on the client portfolio.
@@ -963,7 +997,11 @@ Historical decisions are never re-interpreted through the lens of later profile 
 ### 9.3 Append-Only Cryptographically Hash-Chained Audit Ledger
 
 At the database and application layers, `audit_ledger` enforces append-only semantics (no `UPDATE`/`DELETE` paths exposed in repositories). Each record computes:
-$$\text{record hash}_n = \text{SHA256}\left(\text{record hash}_{n-1} \;\|\; \text{canonical json}(\text{event payload}_n)\right)$$
+
+$$
+\text{record hash}_n = \text{SHA256}\left(\text{record hash}_{n-1} \;\|\; \text{canonical json}(\text{event payload}_n)\right)
+$$
+
 providing lightweight cryptographic tamper-evidence across all 500 sessions without external blockchain overhead.
 
 ---
@@ -1035,9 +1073,16 @@ A trivial system that rejects 100% of trades achieves zero compliance breaches w
 
 `PCAP`'s architectural contribution is measured via two distinct, non-overlapping metrics computed deterministically by the independent evaluation evaluator from raw `CounterfactualResult` records (aligned identically with `dataset_specification/04_Validation_Metrics_And_Oracle_Spec.md` Section B.1):
 - **Proposal Rejection / Harm Prevention Rate (`PRR`):** Hazardous proposals blocked via `PCAP` `REJECT` on verified `HIGH`/`CRITICAL` claims:
-  $$\text{PRR} = \frac{\text{Count}(\text{Deliberated proposals blocked via } \texttt{REJECT} \text{ on verified } \texttt{HIGH}/\texttt{CRITICAL} \text{ claims})}{\text{Count}(\text{Total proposals subjected to PCAP})} \times 100\%$$
+
+  $$
+  \text{PRR} = \frac{\text{Count}(\text{Deliberated proposals blocked via } \texttt{REJECT} \text{ on verified } \texttt{HIGH}/\texttt{CRITICAL} \text{ claims})}{\text{Count}(\text{Total proposals subjected to PCAP})} \times 100\%
+  $$
+
 - **Material Proposal Improvement Rate (`MPI` — executable improvements only):** `ACCEPT_MODIFIED` revisions where Stage 3 revision satisfies all four deterministic criteria against the original `v1` proposal:
-  $$\text{MPI} = \frac{\text{Count}(\text{Deliberated proposals resulting in } \texttt{ACCEPT MODIFIED} \text{ passing all 4 MPI criteria})}{\text{Count}(\text{Total proposals subjected to PCAP})} \times 100\%$$
+
+  $$
+  \text{MPI} = \frac{\text{Count}(\text{Deliberated proposals resulting in } \texttt{ACCEPT MODIFIED} \text{ passing all 4 MPI criteria})}{\text{Count}(\text{Total proposals subjected to PCAP})} \times 100\%
+  $$
 
 **Fixed 4-Part `MPI` Criteria & Regression Guards (`CounterfactualEvaluator` `v2` vs `v1`):**
 1. **Risk or Economic Trigger Improvement (at least ONE satisfies quantitative threshold):**

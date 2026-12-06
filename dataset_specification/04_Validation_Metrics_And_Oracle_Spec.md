@@ -60,7 +60,10 @@ Every ground-truth numerical expectation in `oracle_scenarios_v1.json` is pre-co
 To eliminate ambiguity in `PCAP` evaluation, `APMS` strictly separates **harm-preventing rejections** from **executable proposal improvements** (aligned with `../APMS_Solution_Specification.md` Section 11.4):
 - **Proposal Rejection / Harm Prevention Rate (`PRR`):** $\text{PRR} = \frac{\text{Count}(\text{Deliberated proposals blocked via } \texttt{REJECT} \text{ on verified } \texttt{HIGH}/\texttt{CRITICAL} \text{ claims})}{\text{Count}(\text{Total proposals subjected to PCAP})} \times 100\%$.
 - **Material Proposal Improvement Rate (`MPI` — executable improvements only):**
-  $$\text{MPI} = \frac{\text{Count}(\text{Deliberated proposals resulting in } \texttt{ACCEPT MODIFIED} \text{ passing all 4 MPI criteria})}{\text{Count}(\text{Total proposals subjected to PCAP})} \times 100\%$$
+
+  $$
+  \text{MPI} = \frac{\text{Count}(\text{Deliberated proposals resulting in } \texttt{ACCEPT MODIFIED} \text{ passing all 4 MPI criteria})}{\text{Count}(\text{Total proposals subjected to PCAP})} \times 100\%
+  $$
 
 A revised proposal (`ACCEPT_MODIFIED`) qualifies as an `MPI` improvement if and only if **all four deterministic criteria hold** on independent counterfactual comparison against the original `v1` proposal:
 1. **Risk or Economic Trigger Improvement (at least ONE satisfies quantitative threshold):**
