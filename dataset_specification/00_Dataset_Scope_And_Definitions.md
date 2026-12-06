@@ -39,15 +39,15 @@ To prevent overengineering while maintaining rigorous evaluation integrity, `APM
 - **Business-Day Calendar & Session Index:** `sim_session = 0` maps to `2025-01-01` (Wednesday). Sessions `1..500` map to consecutive Monday–Friday business dates (`2025-01-02` through `2026-12-02`), preserving exact 1-day (`+1`) vs. weekend (`+3`) calendar-day gaps for `ACT/365F`.
 - **Reconciled `ACT/365F` Accrual & Period Coupon Cash (`F-08`):**
   Every coupon-bearing bond pays exact `ACT/365F` calendar-day interest for each period $(D_{k-1}, D_k]$:
-  $$CF^{\text{coupon}}_{i,k} = \text{Par}_i \times \text{coupon\_rate}_i \times \frac{\text{CalendarDays}(D_{k-1}, D_k)}{365}$$
+  $$CF^{\text{coupon}}_{i,k} = \text{Par}_i \times \text{coupon rate}_i \times \frac{\text{CalendarDays}(D_{k-1}, D_k)}{365}$$
   and end-of-session accrued interest on any date $D_t$ strictly equals:
-  $$AI_{i,t} = \text{Par}_i \times \text{coupon\_rate}_i \times \frac{\text{CalendarDays}(D_{\text{last\_coupon},i}, D_t)}{365}$$
-  On exact coupon payment date $D_t = D_k$, `CouponCash = CF^{coupon}_{i,k}` is credited to cash, $D_{\text{last\_coupon},i}$ updates to $D_k$, `AI_{i,t}` resets identically to `0.0`, and DCF `dirty_price` discounts strictly remaining future cash flows ($D_m > D_t$). Because $CF^{\text{coupon}}_{i,k}$ and $AI_{i,t}$ share identical `ACT/365F` day-count math, pre-coupon accrual converges smoothly to paid cash with zero discrepancy.
+  $$AI_{i,t} = \text{Par}_i \times \text{coupon rate}_i \times \frac{\text{CalendarDays}(D_{\text{last coupon},i}, D_t)}{365}$$
+  On exact coupon payment date $D_t = D_k$, `CouponCash = CF^{coupon}_{i,k}` is credited to cash, $D_{\text{last coupon},i}$ updates to $D_k$, `AI_{i,t}` resets identically to `0.0`, and DCF `dirty_price` discounts strictly remaining future cash flows ($D_m > D_t$). Because $CF^{\text{coupon}}_{i,k}$ and $AI_{i,t}$ share identical `ACT/365F` day-count math, pre-coupon accrual converges smoothly to paid cash with zero discrepancy.
 - **Clean Price vs. Dirty Price:**
   $$P^{\text{dirty}}_{i,t} = \text{DCF}(\text{future cash flows } > D_t), \qquad P^{\text{clean}}_{i,t} = P^{\text{dirty}}_{i,t} - AI_{i,t}$$
 - **Canonical Portfolio Net Asset Value Identity:**
   Because $P^{\text{dirty}}_{i,t}$ already includes accrued interest, portfolio `NAV` is defined unambiguously across all layers as:
-  $$NAV_{c,t} = Cash_{c,t} + \sum_{i \in \mathcal{I} \setminus \{\text{INS-CASH-01}\}} Q_{c,i,t} \cdot P^{\text{dirty}}_{i,t}$$
+  $$NAV_{c,t} = Cash_{c,t} + \sum_{i \in \mathcal{I} \setminus \lbrace \text{INS-CASH-01} \rbrace} Q_{c,i,t} \cdot P^{\text{dirty}}_{i,t}$$
   `accrued_interest_breakdown` is stored strictly as an informational breakdown of $\sum Q_{c,i,t} AI_{i,t}$ and is **never added separately to `NAV`**.
 - **Cash vs. Overnight Sweep Treatment (`F-05`):**
   - `INS-CASH-01` (Operating Cash) is tracked inside `portfolio.cash_balance` (`1 unit = 1 INR`, `liquidity_factor = 1.0`) and is **never duplicated** inside `portfolio.holdings`.
@@ -55,11 +55,11 @@ To prevent overengineering while maintaining rigorous evaluation integrity, `APM
   - Both receive exact `1.00` liquidity weight in $L_{c,t}$ with zero overlap or double-counting.
 - **Cost Basis & Signed Realized P&L (`F-07`):**
   `cost_basis_dirty_price` records the authoritative execution dirty price. Any position exit (sell, maturity, or default settlement) records **signed realized P&L**:
-  $$\text{realized\_pnl} = Q_{\text{settled}} \times \left(\text{net\_settlement\_price\_per\_unit} - \text{cost\_basis\_dirty\_price}\right)$$
+  $$\text{realized pnl} = Q_{\text{settled}} \times \left(\text{net settlement price per unit} - \text{cost basis dirty price}\right)$$
   where negative values denote realized losses (positive loss magnitude reported as `max(0.0, -realized_pnl)`).
 - **Canonical Universal Total Return Identity (`F-02`):**
   $$r^{\text{total}}_{i,t} = \frac{P^{\text{dirty}}_{i,t} - P^{\text{dirty}}_{i,t-1} + \text{CashFlowPaid}_{i,t}}{P^{\text{dirty}}_{i,t-1}}$$
-  where $\text{CashFlowPaid}_{i,t} = \text{coupon\_cash\_paid}_{i,t} + \text{principal\_or\_recovery\_paid}_{i,t}$. This single formula applies uniformly on ordinary sessions (`CashFlowPaid = 0`), coupon sessions, maturity sessions ($P^{\text{dirty}}_{i,t}=0$, `principal_or_recovery_paid = Par`), and default settlement sessions ($P^{\text{dirty}}_{i,t}=0$, `principal_or_recovery_paid = 0.45 * Par`).
+  where $\text{CashFlowPaid}_{i,t} = \text{coupon cash paid}_{i,t} + \text{principal or recovery paid}_{i,t}$. This single formula applies uniformly on ordinary sessions (`CashFlowPaid = 0`), coupon sessions, maturity sessions ($P^{\text{dirty}}_{i,t}=0$, `principal_or_recovery_paid = Par`), and default settlement sessions ($P^{\text{dirty}}_{i,t}=0$, `principal_or_recovery_paid = 0.45 * Par`).
 
 ### 3.2 Credit, Issuer, Sector, and Dynamic Liquidity Conventions
 

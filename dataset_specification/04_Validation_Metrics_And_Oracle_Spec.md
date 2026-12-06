@@ -26,7 +26,7 @@ Every assertion below runs automatically inside `validation/runner.py`. Any fail
 | **2. Financial** | `VAL-FIN-03` | Liquidity tier effective-spread ordering (`mean(T1) < mean(T2) < mean(T3)`) evaluated **separately** in `NORMAL` and `CREDIT_LIQUIDITY_STRESS` regimes | Strict inequality holds in both regimes |
 | **2. Financial** | `VAL-FIN-04` | Valid `coupon_sessions` (sorted, `<= maturity_session`) & analytical `modified_duration` / `convexity >= 0.0` | `100%` valid |
 | **3. Statistical** | `VAL-STA-01` | Symmetry (`\|C - C^T\| < 1e-12`), unit diagonal (`\|diag(C) - 1\| < 1e-12`), and **strict Positive Definiteness** ($\lambda_{\min}(\mathbf{C}_R) \ge 10^{-4}$) for all 5 regime correlation matrices | `5 / 5` matrices strictly PD |
-| **3. Statistical** | `VAL-STA-02` | (a) Empirical $\rho(\Delta y_{10Y}, r_{\text{GOV\_LONG}}) < -0.50$; (b) **Controlled Rate-Shock Unit Test**: isolating `+100 bps` pure rate shock (`z=0`, `spread=0`) produces negative price return $\approx -D_{\text{mod}} \cdot 0.01 + \frac{1}{2} C \cdot 0.01^2$ within `< 1e-3` of exact DCF repricing | Both pass |
+| **3. Statistical** | `VAL-STA-02` | (a) Empirical $\rho(\Delta y_{10Y}, r_{\text{GOV LONG}}) < -0.50$; (b) **Controlled Rate-Shock Unit Test**: isolating `+100 bps` pure rate shock (`z=0`, `spread=0`) produces negative price return $\approx -D_{\text{mod}} \cdot 0.01 + \frac{1}{2} C \cdot 0.01^2$ within `< 1e-3` of exact DCF repricing | Both pass |
 | **3. Statistical** | `VAL-STA-03` | Empirical equity vs. `BBB` spread correlation during `CREDIT_LIQUIDITY_STRESS` ($\rho(r_{\text{EQ}}, \Delta s_{\text{BBB}})$) | `< -0.25` |
 | **3. Statistical** | `VAL-STA-04` | Regime volatility separation ($\sigma_{\text{stress,eq}} / \sigma_{\text{normal,eq}}$) | `> 1.50` |
 | **3. Statistical** | `VAL-STA-05` | Multi-level constraint diversity across 50 clients (excluding descriptive tags): `min_{i!=j} d_norm(x_i, x_j) > 0.02`, positive within-segment std, distinct segment centroids (`between_var > within_var`) | All 3 conditions hold |
@@ -60,7 +60,7 @@ Every ground-truth numerical expectation in `oracle_scenarios_v1.json` is pre-co
 To eliminate ambiguity in `PCAP` evaluation, `APMS` strictly separates **harm-preventing rejections** from **executable proposal improvements** (aligned with `../APMS_Solution_Specification.md` Section 11.4):
 - **Proposal Rejection / Harm Prevention Rate (`PRR`):** $\text{PRR} = \frac{\text{Count}(\text{Deliberated proposals blocked via } \texttt{REJECT} \text{ on verified } \texttt{HIGH}/\texttt{CRITICAL} \text{ claims})}{\text{Count}(\text{Total proposals subjected to PCAP})} \times 100\%$.
 - **Material Proposal Improvement Rate (`MPI` — executable improvements only):**
-  $$\text{MPI} = \frac{\text{Count}(\text{Deliberated proposals resulting in } \texttt{ACCEPT\_MODIFIED} \text{ passing all 4 MPI criteria})}{\text{Count}(\text{Total proposals subjected to PCAP})} \times 100\%$$
+  $$\text{MPI} = \frac{\text{Count}(\text{Deliberated proposals resulting in } \texttt{ACCEPT MODIFIED} \text{ passing all 4 MPI criteria})}{\text{Count}(\text{Total proposals subjected to PCAP})} \times 100\%$$
 
 A revised proposal (`ACCEPT_MODIFIED`) qualifies as an `MPI` improvement if and only if **all four deterministic criteria hold** on independent counterfactual comparison against the original `v1` proposal:
 1. **Risk or Economic Trigger Improvement (at least ONE satisfies quantitative threshold):**

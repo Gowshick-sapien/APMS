@@ -111,7 +111,7 @@ flowchart TD
 - **Files:** `src/apms/financial/portfolio.py`, `src/apms/financial/accounting.py`
 - **Design Scope:**
   - Vectorized NumPy batch valuation across $N$ client accounts (`NAV = cash_balance + sum(Q * dirty_price)`), operating cash (`INS-CASH-01` strictly via `cash_balance`) vs. overnight sweep (`INS-CASH-02` inside `holdings` with liquidity factor `1.0`).
-  - Computes per-client asset-class weights, exempt-aware corporate issuer weights (`is_issuer_cap_applicable`), corporate sector weights (`is_sector_cap_applicable`), portfolio modified duration $D_{c,t}$, concentration index $HHI_{c,t}$ (excluding `CASH`), dynamic Liquidity-Adjusted Reserve $L_{c,t}$, `peak_nav`, and rolling peak-to-trough drawdown $DD_{c,t} = 1 - NAV_{c,t} / \text{peak\_nav}$.
+  - Computes per-client asset-class weights, exempt-aware corporate issuer weights (`is_issuer_cap_applicable`), corporate sector weights (`is_sector_cap_applicable`), portfolio modified duration $D_{c,t}$, concentration index $HHI_{c,t}$ (excluding `CASH`), dynamic Liquidity-Adjusted Reserve $L_{c,t}$, `peak_nav`, and rolling peak-to-trough drawdown $DD_{c,t} = 1 - NAV_{c,t} / \text{peak nav}$.
   - Enforces hard accounting assertions (`|NAV - (Cash + sum(Q * dirty_price))| < 1e-6`, `Cash >= 0`, `Q >= 0`, universal `CashFlowPaid` return reconciliation).
 - **Verification Target (`tests/financial/test_d2_2_accounting.py`):** Randomized property-style sequences over 1,000+ valid buys, sells, coupons, maturities, and defaults proving zero `NAV` drift (`< 1e-6`) and strict non-negativity.
 
