@@ -85,10 +85,10 @@ sequenceDiagram
     participant PCAP as LangGraph PCAP
     participant Gate as Compliance & HMAC Auth
     participant Exec as Execution & AuditLedger
-    participant Outbox as OutboxRelay -> EventBus
+    participant Outbox as OutboxRelay and EventBus
 
-    Clock->>Fin: Advance weekday session t; load MarketSnapshot & quotes
-    Fin->>Fin: Settle coupons, maturities, defaults; revalue all 50 accounts
+    Clock->>Fin: Advance weekday session t and load MarketSnapshot & quotes
+    Fin->>Fin: Settle coupons, maturities, and defaults, then revalue all 50 accounts
     Fin->>Fin: Verify Universal Return Reconciliation (drift < 1e-6)
     Fin->>PCAP: Evaluate 8 triggers per client (HOLD if inside bands)
     alt Triggered Client
