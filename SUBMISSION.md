@@ -2,7 +2,7 @@ Submission Header: Problem 5 — Autonomous Portfolio Management System (APMS) \
 Candidate Name: Gowshick S \
 Institution & Roll Identifier: 23BCE1200 \
 GitHub Repository Link: https://github.com/Gowshick-sapien/APMS \
-Target Commit Hash: [Pending Final Freeze]
+Target Commit Hash: 8c23119468f6275735a2111587930c29c3714636
 
 ## 1. Problem Definition
 
