@@ -166,7 +166,7 @@ Track 0 establishes the shared typed boundaries that permit Sub-Task 1 and Sub-T
 - **Mapped Spec Phase:** Phase 2 (Task 2.2)
 - **Target Artifacts:** `src/apms/data/generator/market.py`, `src/apms/data/generator/events.py`, `datasets/market/macro_snapshots_v1.parquet`, `datasets/market/instrument_quotes_v1.parquet`, `datasets/market/market_events_v1.json`
 - **Technical Scope:**
-  - **Layer A (Factor-Correlated Dynamics & DCF Bond Pricing):** Orthogonal innovations $\boldsymbol{\varepsilon}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I}_6)$ -> correlated factors $\mathbf{z}_t = \mathbf{L}_{R_t}\boldsymbol{\varepsilon}_t$ driving 3-node yield curve (`policy_rate_pct`, `yield_2y_pct`, `yield_10y_pct`), tier/sector spreads (explicit `1e-4` bps-to-decimal scaling and `tier_stress_mult = 1.40` for `TIER_3_LOW` under `CREDIT_LIQUIDITY_STRESS`), deterministic DCF bond pricing (`credit_tier == 10` bypassed) with frozen `scipy.optimize.brentq` YTM solver (`[0.0001, 1.0000]`, `xtol=1e-10`, `maxiter=100`, single fallback `[-0.05, 5.00]`), discount MM pricing, positivity-preserving exponential compounding (`exp(r)`) for `BOND_ETF` and `EQUITY_ETF` (zero artificial price floor clamping), dynamic `liquidity_factor` $h_{i,t}$, and `effective_spread_bps`.
+  - **Layer A (Factor-Correlated Dynamics & DCF Bond Pricing):** Orthogonal innovations $`\boldsymbol{\varepsilon}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I}_6)`$ -> correlated factors $`\mathbf{z}_t = \mathbf{L}_{R_t}\boldsymbol{\varepsilon}_t`$ driving 3-node yield curve (`policy_rate_pct`, `yield_2y_pct`, `yield_10y_pct`), tier/sector spreads (explicit `1e-4` bps-to-decimal scaling and `tier_stress_mult = 1.40` for `TIER_3_LOW` under `CREDIT_LIQUIDITY_STRESS`), deterministic DCF bond pricing (`credit_tier == 10` bypassed) with frozen `scipy.optimize.brentq` YTM solver (`[0.0001, 1.0000]`, `xtol=1e-10`, `maxiter=100`, single fallback `[-0.05, 5.00]`), discount MM pricing, positivity-preserving exponential compounding (`exp(r)`) for `BOND_ETF` and `EQUITY_ETF` (zero artificial price floor clamping), dynamic `liquidity_factor` $`h_{i,t}`$, and `effective_spread_bps`.
   - **Layer B (5 Macroeconomic Regimes across `501` snapshots `0..500`):** Exact verified positive-definite $6 \times 6$ matrices and numerical parameters from `dataset_specification/03_Market_Simulator_And_Events_Spec.md`, with splits `DEV (1–250)`, `VAL (251–375)`, `EVAL (376–500)`.
   - **Layer C (17 Discrete Cascading Events + Schedule-Driven Corporate Actions):** Pre-registered `EVT-001`–`EVT-017` executed per the frozen 14-step session chronology, including schedule-driven `ACT/365F` period coupon cash (`coupon_cash_paid`), maturities (`principal_or_recovery_paid` at `120`, `240`, `360`), immediate default recovery settlement (`EVT-015`, `recovery = 0.45`, `default_recovery_ref_price`), universal return `CashFlowPaid` identity, and stale-quote price freezing (`quote_as_of_session`, `quote_age_sessions`).
 - **Acceptance Criteria:**
@@ -176,7 +176,7 @@ Track 0 establishes the shared typed boundaries that permit Sub-Task 1 and Sub-T
 - **Mapped Spec Phase:** Phase 2 (Task 2.2)
 - **Target Artifacts:** `src/apms/data/validation/structural.py`, `financial.py`, `statistical.py`, `temporal.py`, `cross_domain.py`, `accounting.py`, `runner.py`, `datasets/manifest.json`
 - **Technical Scope:**
-  - Implement all validation checks specified in `dataset_specification/04_Validation_Metrics_And_Oracle_Spec.md` (`VAL-STR-01..04`, `VAL-FIN-01..04`, `VAL-STA-01..05`, `VAL-TMP-01..03`, `VAL-CRD-01..04`, `VAL-ACT-01..07`), including schema-driven conditional nullability, strict PD matrix verification ($\lambda_{\min} \ge 10^{-4}$), and continuous corporate-action cash/NAV parity.
+  - Implement all validation checks specified in `dataset_specification/04_Validation_Metrics_And_Oracle_Spec.md` (`VAL-STR-01..04`, `VAL-FIN-01..04`, `VAL-STA-01..05`, `VAL-TMP-01..03`, `VAL-CRD-01..04`, `VAL-ACT-01..07`), including schema-driven conditional nullability, strict PD matrix verification ($`\lambda_{\min} \ge 10^{-4}`$), and continuous corporate-action cash/NAV parity.
   - Emit `datasets/manifest.json` storing `config_sha256`, `root_seed`, `derived_sub_seeds`, exact counts, artifact SHA-256 table (excluding `manifest.json` itself), canonical `dataset_content_sha256`, and non-deterministic `generated_utc` metadata.
 - **Acceptance Criteria:**
   - Validation suite exits `0` on `v1` dataset and fails deterministically under negative corruption tests.
@@ -225,7 +225,7 @@ Track 0 establishes the shared typed boundaries that permit Sub-Task 1 and Sub-T
 - **Mapped Spec Phase:** Phase 3 (Task 3.1)
 - **Target Artifacts:** `src/apms/financial/portfolio.py`, `src/apms/financial/accounting.py`
 - **Technical Scope:**
-  - Implement vectorized NumPy batch valuation across $N$ client portfolios per tick, computing `NAV = Cash + Sum(Q * P_dirty)`, asset-class/non-diversified-issuer/sector weights, portfolio duration, `HHI`, dynamic liquidity-adjusted reserve $L_{c,t}$, and rolling peak drawdown.
+  - Implement vectorized NumPy batch valuation across $N$ client portfolios per tick, computing `NAV = Cash + Sum(Q * P_dirty)`, asset-class/non-diversified-issuer/sector weights, portfolio duration, `HHI`, dynamic liquidity-adjusted reserve $`L_{c,t}`$, and rolling peak drawdown.
   - Enforce hard accounting assertions (`|NAV - (Cash + Sum(Q*P_dirty))| < 1e-6` and `Cash >= 0`, `Q >= 0`).
 - **Acceptance Criteria:**
   - Property-based tests (`hypothesis` or randomized valid trade sequences) confirm zero accounting drift across 1,000+ random buys, sells, coupons, and maturities.
@@ -235,7 +235,7 @@ Track 0 establishes the shared typed boundaries that permit Sub-Task 1 and Sub-T
 - **Target Artifacts:** `src/apms/financial/risk.py`, `src/apms/financial/optimization.py`
 - **Technical Scope:**
   - Implement rolling EWMA/sample return, volatility, covariance estimator, Sharpe/Sortino/max-drawdown metrics, and one-step stress drawdown calculators (`+100 bps` rate shock, `+150 bps` spread shock).
-  - Implement the convex QP rebalancing model (`CVXPY`, pre-parameterized via DPP and consuming per-tick globally cached `mu_t`/`Sigma_t`) subject to client feasible polytope $\mathcal{W}_c$, turnover penalty, and `min_rebalance_notional_pct` trade suppression, prioritizing risk-reducing/liquidity-raising sells whenever `DRAWDOWN_DEFENSE` (`T8`) is active.
+  - Implement the convex QP rebalancing model (`CVXPY`, pre-parameterized via DPP and consuming per-tick globally cached `mu_t`/`Sigma_t`) subject to client feasible polytope $`\mathcal{W}_c`$, turnover penalty, and `min_rebalance_notional_pct` trade suppression, prioritizing risk-reducing/liquidity-raising sells whenever `DRAWDOWN_DEFENSE` (`T8`) is active.
   - Implement deterministic feasibility-projection fallback for edge states where exogenous downgrades leave a portfolio temporarily outside constraints (prioritizing minimum-cost sell-downs to restore compliance).
 - **Acceptance Criteria:**
   - Solver returns mandate-feasible target weights across all 5 risk archetypes; infeasible initial states trigger the projection fallback and cleanly generate compliant sell-down orders.
@@ -256,7 +256,7 @@ Track 0 establishes the shared typed boundaries that permit Sub-Task 1 and Sub-T
 - **Mapped Spec Phase:** Phase 4 (Task 4.1)
 - **Target Artifacts:** `src/apms/governance/counterfactual.py`
 - **Technical Scope:**
-  - Build pure, side-effect-free `CounterfactualEvaluator` operating on an isolated copy of `PortfolioState` to produce `CounterfactualResult` (pre/post `NAV`, `Cash`, `rolling_drawdown` / `stressed_drawdown`, dynamic `liquidity_ratio` $L_{c,t}$, `Duration`, `HHI`, asset-class/pre-post issuer/pre-post sector weights, spread/fee bps costs, expected net yield, and `+100/+150 bps` stress drawdowns).
+  - Build pure, side-effect-free `CounterfactualEvaluator` operating on an isolated copy of `PortfolioState` to produce `CounterfactualResult` (pre/post `NAV`, `Cash`, `rolling_drawdown` / `stressed_drawdown`, dynamic `liquidity_ratio` $`L_{c,t}`$, `Duration`, `HHI`, asset-class/pre-post issuer/pre-post sector weights, spread/fee bps costs, expected net yield, and `+100/+150 bps` stress drawdowns).
   - Callable both during `PCAP` deliberation (by `Challenger` and `Adjudicator`) and independently inside the final Compliance Gate.
 - **Acceptance Criteria:**
   - Zero mutation of source `PortfolioState`; calculated post-trade metrics match post-execution accounting to `< 1e-6`.

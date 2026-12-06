@@ -236,32 +236,32 @@ A non-negotiable invariant of `APMS` is architectural separation of privilege:
 Each instrument $i \in \mathcal{I}$ ($|\mathcal{I}| = 36$ in the baseline universe) belongs to one of six asset classes $\mathcal{C} = \lbrace \text{CASH}, \text{MONEY MARKET}, \text{GOV BOND}, \text{CORP BOND}, \text{BOND ETF}, \text{EQUITY ETF} \rbrace$ and carries an explicit structural descriptor:
 
 - **Credit Rating Scale:** Ordinal mapping $R(i) \in \lbrace 1, \dots, 10 \rbrace$ where `AAA=1`, `AA=2`, `A=3`, `BBB=4` (Investment Grade cutoff $\le 4$), `BB=5`, `B=6`, `CCC=7`, `CC=8`, `C=9`, `D=10` (Defaulted). Government securities and sovereign cash carry $R(i)=1$.
-- **Interest-Rate Sensitivity:** Modified duration $D_i \ge 0$ (years) and convexity $C_i \ge 0$ for fixed-income instruments ($D_i = 0$ for cash and pure equity ETFs).
-- **Liquidity Classification & Dynamic Reserve ($L_{c,t}$):** Tier $L(i) \in \lbrace \text{TIER 1 HIGH}, \text{TIER 2 MODERATE}, \text{TIER 3 LOW} \rbrace$, coupled with a dynamic per-session liquidity factor $h_{i,t} \in [0, 1]$ (`liquidity_factor`) that shrinks as `effective_spread_bps` widens under stress and drops to `0.0` when suspended or defaulted.
+- **Interest-Rate Sensitivity:** Modified duration $`D_i \ge 0`$ (years) and convexity $`C_i \ge 0`$ for fixed-income instruments ($`D_i = 0`$ for cash and pure equity ETFs).
+- **Liquidity Classification & Dynamic Reserve ($`L_{c,t}`$):** Tier $L(i) \in \lbrace \text{TIER 1 HIGH}, \text{TIER 2 MODERATE}, \text{TIER 3 LOW} \rbrace$, coupled with a dynamic per-session liquidity factor $`h_{i,t} \in [0, 1]`$ (`liquidity_factor`) that shrinks as `effective_spread_bps` widens under stress and drops to `0.0` when suspended or defaulted.
 - **ETF Issuer Exemption Tag:** `is_diversified_fund: bool` separates single-name credit issuers (`false`) from diversified index ETFs (`true`), preventing broad ETFs from tripping single-issuer credit caps in `POL-004`.
-- **Tradability State:** Boolean flag `is_tradable` and minimum lot size $m_i > 0$. Trading suspensions or defaults immediately set `is_tradable = False` and zero `liquidity_factor`.
+- **Tradability State:** Boolean flag `is_tradable` and minimum lot size $`m_i > 0`$. Trading suspensions or defaults immediately set `is_tradable = False` and zero `liquidity_factor`.
 
 ### 3.2 Pricing, Cash Flows, and Accounting Conservation Laws
 
-Every client account $c \in \lbrace 1, \dots, 50 \rbrace$ maintains a strict ledger state $\mathcal{S}_{c,t} = (Cash_{c,t}, \lbrace Q_{c,i,t} \rbrace_{i \in \mathcal{I}_{\text{holdings}}}, \text{version}_{c})$ alongside informational `accrued_interest_breakdown` (embedded inside dirty prices, never double-counted). `Cash_{c,t}` represents operating cash (`INS-CASH-01`, liquidity factor `1.0`, never duplicated as a row in `holdings`), whereas overnight sweep holdings (`INS-CASH-02`) reside explicitly as positions $Q_{c,\text{INS-CASH-02},t}$ inside `holdings`.
+Every client account $c \in \lbrace 1, \dots, 50 \rbrace$ maintains a strict ledger state $`\mathcal{S}_{c,t} = (Cash_{c,t}, \lbrace Q_{c,i,t} \rbrace_{i \in \mathcal{I}_{\text{holdings}}}, \text{version}_{c})`$ alongside informational `accrued_interest_breakdown` (embedded inside dirty prices, never double-counted). $`Cash_{c,t}`$ represents operating cash (`INS-CASH-01`, liquidity factor `1.0`, never duplicated as a row in `holdings`), whereas overnight sweep holdings (`INS-CASH-02`) reside explicitly as positions $`Q_{c,\text{INS-CASH-02},t}`$ inside `holdings`.
 
 **1. Canonical Portfolio Net Asset Value Identity (Continuous Invariant):**
-Because all holdings mark using authoritative dirty prices ($P^{\text{dirty}}_{i,t} = P^{\text{clean}}_{i,t} + AI_{i,t}$):
+Because all holdings mark using authoritative dirty prices ($`P^{\text{dirty}}_{i,t} = P^{\text{clean}}_{i,t} + AI_{i,t}`$):
 
 $$
 NAV_{c,t} = Cash_{c,t} + \sum_{i \in \mathcal{I}_{\text{holdings}}} Q_{c,i,t} \cdot P^{\text{dirty}}_{i,t}
 $$
 
-where $Q_{c,i,t} \ge 0$ (long-only portfolios; short selling prohibited in all client mandates) and $P^{\text{dirty}}_{i,t} > 0$ for active holdings.
+where $`Q_{c,i,t} \ge 0`$ (long-only portfolios; short selling prohibited in all client mandates) and $`P^{\text{dirty}}_{i,t} > 0`$ for active holdings.
 
 **2. Post-Trade Cash Conservation Identity:**
-For any executed trade on instrument $i$ with fill quantity $Q_{\text{fill}} > 0$ and explicit commission/fee $Fee_{i,t} \ge 0$:
+For any executed trade on instrument $i$ with fill quantity $`Q_{\text{fill}} > 0`$ and explicit commission/fee $`Fee_{i,t} \ge 0`$:
 
 $$
 P_{\text{exec}} = P^{\text{dirty}}_{i,t} \cdot (1 + s \cdot \text{slippage}_{i,t}), \qquad Cash_{c,\text{after}} = Cash_{c,\text{before}} - s \cdot (Q_{\text{fill}} \cdot P_{\text{exec}}) - Fee_{i,t}
 $$
 
-where $s = +1$ for `BUY` and $s = -1$ for `SELL`. Every execution must satisfy $Cash_{c,\text{after}} \ge 0$ and $Q_{c,i,\text{after}} \ge 0$. Signed `realized_pnl` across sells, maturities, and default settlements follows:
+where $s = +1$ for `BUY` and $s = -1$ for `SELL`. Every execution must satisfy $`Cash_{c,\text{after}} \ge 0`$ and $`Q_{c,i,\text{after}} \ge 0`$. Signed `realized_pnl` across sells, maturities, and default settlements follows:
 
 $$
 \text{realized pnl} = Q_{\text{settled}} \cdot (\text{net settlement price per unit} - \text{cost basis dirty price})
@@ -276,10 +276,10 @@ $$
 CashFlowPaid^{\text{coupon}}_{i,t} = \text{Par}_i \cdot \text{coupon rate}_i \cdot \frac{\text{CalendarDays}(D_{\text{last coupon}}, D_t)}{365}
 $$
 
-crediting $Cash_{c,t} \leftarrow Cash_{c,t} + Q_{c,i,t} \cdot CashFlowPaid^{\text{coupon}}_{i,t}$ while resetting end-of-session $AI_{i,t}$ to `0.0`.
-On maturity session $t = T_{\text{mat},i}$, final principal `Par_i` (plus any final scheduled coupon) populates `principal_or_recovery_paid` and settles into operating cash ($Cash_{c,t} \leftarrow Cash_{c,t} + Q_{c,i,t} \cdot \text{principal or recovery paid}$, $Q_{c,i,t} \leftarrow 0$).
-On issuer default events (`credit_tier = 10`, $\rho_i = 0.45$), the defaulted instrument bypasses ordinary credit-spread evolution and DCF valuation, records `principal_or_recovery_paid = \rho_i \cdot \text{Par}_i` alongside `default_recovery_ref_price`, settles immediately into operating cash ($Cash_{c,t} \leftarrow Cash_{c,t} + Q_{c,i,t} \cdot \rho_i \cdot \text{Par}_i$, $Q_{c,i,t} \leftarrow 0$), and prevents double-counting defaulted claim value alongside recovery proceeds.
-With $CashFlowPaid_{i,t} = \text{coupon cash paid}_{i,t} + \text{principal or recovery paid}_{i,t}$, total asset return uses the single continuous identity across coupons, maturities, defaults, and ordinary days:
+crediting $`Cash_{c,t} \leftarrow Cash_{c,t} + Q_{c,i,t} \cdot CashFlowPaid^{\text{coupon}}_{i,t}`$ while resetting end-of-session $`AI_{i,t}`$ to `0.0`.
+On maturity session $`t = T_{\text{mat},i}`$, final principal `Par_i` (plus any final scheduled coupon) populates `principal_or_recovery_paid` and settles into operating cash ($`Cash_{c,t} \leftarrow Cash_{c,t} + Q_{c,i,t} \cdot \text{principal or recovery paid}`$, $`Q_{c,i,t} \leftarrow 0`$).
+On issuer default events (`credit_tier = 10`, $`\rho_i = 0.45`$), the defaulted instrument bypasses ordinary credit-spread evolution and DCF valuation, records `principal_or_recovery_paid` $`= \rho_i \cdot \text{Par}_i`$ alongside `default_recovery_ref_price`, settles immediately into operating cash ($`Cash_{c,t} \leftarrow Cash_{c,t} + Q_{c,i,t} \cdot \rho_i \cdot \text{Par}_i`$, $`Q_{c,i,t} \leftarrow 0`$), and prevents double-counting defaulted claim value alongside recovery proceeds.
+With $`CashFlowPaid_{i,t} = \text{coupon cash paid}_{i,t} + \text{principal or recovery paid}_{i,t}`$, total asset return uses the single continuous identity across coupons, maturities, defaults, and ordinary days:
 
 $$
 R_{i,t} = \frac{P^{\text{dirty}}_{i,t} - P^{\text{dirty}}_{i,t-1} + CashFlowPaid_{i,t}}{P^{\text{dirty}}_{i,t-1}}
@@ -292,18 +292,18 @@ $$
 P^{\text{dirty}}_{i,t} = \sum_{m: D_m > D_t} \frac{CF_m}{(1 + y_t(\tau_m) + s_{i,t})^{\tau_m}}, \qquad P^{\text{clean}}_{i,t} = P^{\text{dirty}}_{i,t} - AI_{i,t}
 $$
 
-with analytical modified duration/convexity derived directly from cash flows, annualized YTM solved via frozen `scipy.optimize.brentq` (`[0.0001, 1.0000]`, `xtol=1e-10`, `maxiter=100`, single bracket widening `[-0.05, 5.00]`), and explicit `1e-4` bps-to-decimal unit scaling for spread drift/shocks (`tier_stress_mult = 1.40` for `TIER_3_LOW` under `CREDIT_LIQUIDITY_STRESS`). Perpetual funds (`BOND_ETF`, `EQUITY_ETF`) evolve via positivity-preserving exponential return compounding $P_{i,t} = P_{i,t-1} \cdot \exp(r_{i,t})$, guaranteeing strictly positive prices without arbitrary floor clamping.
+with analytical modified duration/convexity derived directly from cash flows, annualized YTM solved via frozen `scipy.optimize.brentq` (`[0.0001, 1.0000]`, `xtol=1e-10`, `maxiter=100`, single bracket widening `[-0.05, 5.00]`), and explicit `1e-4` bps-to-decimal unit scaling for spread drift/shocks (`tier_stress_mult = 1.40` for `TIER_3_LOW` under `CREDIT_LIQUIDITY_STRESS`). Perpetual funds (`BOND_ETF`, `EQUITY_ETF`) evolve via positivity-preserving exponential return compounding $`P_{i,t} = P_{i,t-1} \cdot \exp(r_{i,t})`$, guaranteeing strictly positive prices without arbitrary floor clamping.
 
 ### 3.3 Portfolio Risk and Performance Metrics
 
 At every daily valuation step $t$, the deterministic `RiskEngine` computes per-client metrics:
 
-- **Asset-Class & Issuer Weights:** $w_{c,k,t} = \frac{\sum_{i \in k} Q_{c,i,t} P^{\text{dirty}}_{i,t}}{NAV_{c,t}}$ and direct single-name issuer exposure $w_{c,\text{iss},t} = \frac{\sum_{i \in \text{iss},\; \neg \text{diversified}} Q_{c,i,t} P^{\text{dirty}}_{i,t}}{NAV_{c,t}}$.
-- **Portfolio Modified Duration:** $D_{c,t} = \sum_{i \in \mathcal{I}} w_{c,i,t} D_{i,t}$.
-- **Herfindahl-Hirschman Concentration Index:** $HHI_{c,t} = \sum_{i \in \mathcal{I} \setminus \lbrace \text{CASH} \rbrace} w_{c,i,t}^2$.
-- **Dynamic Liquidity-Adjusted Reserve:** $L_{c,t} = \frac{Cash_{c,t} + \sum_{i \in \mathcal{I}_{\text{holdings}}} Q_{c,i,t} P^{\text{dirty}}_{i,t} \cdot h_{i,t}}{NAV_{c,t}}$ (where operating cash `INS-CASH-01` enters via $Cash_{c,t}$ with factor `1.0`, overnight sweep `INS-CASH-02` enters via `holdings` with $h = 1.0$, and market holdings reflect widened stress spreads and zeroed suspended holdings).
-- **Rolling Drawdown:** $DD_{c,t} = 1 - \frac{NAV_{c,t}}{\max_{\tau \le t} NAV_{c,\tau}}$.
-- **Risk-Adjusted Performance:** Annualized return $\mu_{c,\text{ann}}$, annualized volatility $\sigma_{c,\text{ann}}$, Sharpe ratio $\frac{\mu_{c,\text{ann}} - r_f}{\sigma_{c,\text{ann}}}$, Sortino ratio, and total turnover $\frac{\sum_t \text{TradedNotional}_{c,t}}{2 \cdot \overline{NAV}_c}$.
+- **Asset-Class & Issuer Weights:** $`w_{c,k,t} = \frac{\sum_{i \in k} Q_{c,i,t} P^{\text{dirty}}_{i,t}}{NAV_{c,t}}`$ and direct single-name issuer exposure $`w_{c,\text{iss},t} = \frac{\sum_{i \in \text{iss},\; \neg \text{diversified}} Q_{c,i,t} P^{\text{dirty}}_{i,t}}{NAV_{c,t}}`$.
+- **Portfolio Modified Duration:** $`D_{c,t} = \sum_{i \in \mathcal{I}} w_{c,i,t} D_{i,t}`$.
+- **Herfindahl-Hirschman Concentration Index:** $`HHI_{c,t} = \sum_{i \in \mathcal{I} \setminus \lbrace \text{CASH} \rbrace} w_{c,i,t}^2`$.
+- **Dynamic Liquidity-Adjusted Reserve:** $`L_{c,t} = \frac{Cash_{c,t} + \sum_{i \in \mathcal{I}_{\text{holdings}}} Q_{c,i,t} P^{\text{dirty}}_{i,t} \cdot h_{i,t}}{NAV_{c,t}}`$ (where operating cash `INS-CASH-01` enters via $`Cash_{c,t}`$ with factor `1.0`, overnight sweep `INS-CASH-02` enters via `holdings` with $h = 1.0$, and market holdings reflect widened stress spreads and zeroed suspended holdings).
+- **Rolling Drawdown:** $`DD_{c,t} = 1 - \frac{NAV_{c,t}}{\max_{\tau \le t} NAV_{c,\tau}}`$.
+- **Risk-Adjusted Performance:** Annualized return $`\mu_{c,\text{ann}}`$, annualized volatility $`\sigma_{c,\text{ann}}`$, Sharpe ratio $`\frac{\mu_{c,\text{ann}} - r_f}{\sigma_{c,\text{ann}}}`$, Sortino ratio, and total turnover $`\frac{\sum_t \text{TradedNotional}_{c,t}}{2 \cdot \overline{NAV}_c}`$.
 
 ### 3.4 Constrained Portfolio Optimization Formulation
 
@@ -313,13 +313,13 @@ $$
 \max_{\mathbf{w} \in \mathbb{R}^{|\mathcal{I}|}} \left( \mathbf{w}^T \hat{\boldsymbol{\mu}}_t - \frac{\lambda_c}{2} \mathbf{w}^T \hat{\Sigma}_t \mathbf{w} - \kappa_{\text{tc}} \sum_{i \in \mathcal{I}} \tau_i |w_i - w_{c,i,t}| - \gamma_{\text{drift}} \|\mathbf{A}\mathbf{w} - \mathbf{w}^{\text{target}}_c\|_2^2 \right)
 $$
 
-subject to client-mandate feasible polytope $\mathcal{W}_c$:
-- $\sum_{i \in \mathcal{I}} w_i = 1$ and $w_i \ge 0 \;\; \forall i$ (fully invested long-only allocation including cash)
-- $w_i = 0$ for all restricted instruments, non-tradable assets, or debt credit ratings $R(i) > R_{\max,c}$
-- $\sum_{i \in \text{EQUITY}} w_i \le w^{\max}_{\text{eq},c}$ and $\sum_{i \in \text{CREDIT}} w_i \le w^{\max}_{\text{cred},c}$
-- $\sum_{i \in \text{issuer}(u),\; \neg \text{diversified}} w_i \le w^{\max}_{\text{iss},c} \;\; \forall u$
-- $w_{\text{CASH}} + \sum_{i \notin \text{CASH}} h_{i,t} w_i \ge L^{\min}_c$
-- $\sum_{i \in \mathcal{I}} w_i D_i \le D^{\max}_c$
+subject to client-mandate feasible polytope $`\mathcal{W}_c`$:
+- $`\sum_{i \in \mathcal{I}} w_i = 1`$ and $`w_i \ge 0 \;\; \forall i`$ (fully invested long-only allocation including cash)
+- $`w_i = 0`$ for all restricted instruments, non-tradable assets, or debt credit ratings $`R(i) > R_{\max,c}`$
+- $`\sum_{i \in \text{EQUITY}} w_i \le w^{\max}_{\text{eq},c}`$ and $`\sum_{i \in \text{CREDIT}} w_i \le w^{\max}_{\text{cred},c}`$
+- $`\sum_{i \in \text{issuer}(u),\; \neg \text{diversified}} w_i \le w^{\max}_{\text{iss},c} \;\; \forall u`$
+- $`w_{\text{CASH}} + \sum_{i \notin \text{CASH}} h_{i,t} w_i \ge L^{\min}_c`$
+- $`\sum_{i \in \mathcal{I}} w_i D_i \le D^{\max}_c`$
 
 If `CVXPY` encounters numerical infeasibility (e.g., an exogenous downgrade forces an existing holding out of compliance and requires an immediate sell-down), a deterministic feasibility-projection fallback computes minimum-cost liquidations to restore mandate compliance first, then reallocates surplus cash within feasible bounds. Orders below a configurable minimum trade threshold (`min_rebalance_notional`) are suppressed to prevent economically wasteful micro-churn.
 
@@ -700,9 +700,9 @@ $$
 $$
 
 It deterministically computes:
-- Pre-trade and post-trade `NAV`, `Cash`, and dynamic `liquidity_ratio` ($L_{c,t}$, accounting for execution price, bid-ask slippage, transaction fees, and dynamic liquidity haircuts $h_{i,t}$).
+- Pre-trade and post-trade `NAV`, `Cash`, and dynamic `liquidity_ratio` ($`L_{c,t}`$, accounting for execution price, bid-ask slippage, transaction fees, and dynamic liquidity haircuts $`h_{i,t}`$).
 - Exact post-trade weights by asset class, sector, issuer, and credit rating tier.
-- Pre/post portfolio modified duration $\Delta D_c$, concentration $\Delta HHI_c$, and weighted-average credit score.
+- Pre/post portfolio modified duration $`\Delta D_c`$, concentration $`\Delta HHI_c`$, and weighted-average credit score.
 - **One-Step Stress Sensitivity:** Hypothetical portfolio drawdown under a `+100 bps` parallel yield-curve shock and `+150 bps` corporate credit-spread shock, verifying that the post-trade portfolio remains resilient relative to client drawdown limits.
 
 ```python
@@ -792,14 +792,14 @@ The `Compliance & Authorization Engine` (`src/apms/governance/compliance.py` and
 | :--- | :--- | :--- | :--- |
 | **`POL-001`** | Restricted Asset / Category Prohibition | `instrument_id not in mandate.restricted_instruments` and `asset_class not in mandate.restricted_classes` and `sector not in mandate.restricted_sectors` | `REJECTED` |
 | **`POL-002`** | Minimum Credit Quality Floor | For debt/credit BUY (or net exposure increase): `instrument.credit_tier <= mandate.max_credit_tier` (`EQUITY_ETF` exempt via null credit tier); downgraded holdings blocked from BUY | `REJECTED` |
-| **`POL-003`** | Post-Trade Asset-Class Ceiling | Post-trade equity weight $\le w^{\max}_{\text{eq},c}$ and credit weight $\le w^{\max}_{\text{cred},c}$ (for every capped class) | `REJECTED` |
-| **`POL-004`** | Single-Issuer Concentration Cap | Post-trade direct single-name weight of `instrument.issuer` (`is_diversified_fund == false`) $\le w^{\max}_{\text{iss},c}$ (unless SELL reduces an existing excess) | `REJECTED` |
-| **`POL-005`** | Sector Concentration Cap | Post-trade weight of `instrument.sector` $\le w^{\max}_{\text{sec},c}$ (unless SELL reducing excess) | `REJECTED` |
-| **`POL-006`** | Dynamic Liquidity-Adjusted Reserve | Post-trade $L_{c,t} \ge \text{mandate.min liquidity ratio}$ (unless SELL increases $L_{c,t}$ toward target) | `REJECTED` |
+| **`POL-003`** | Post-Trade Asset-Class Ceiling | Post-trade equity weight $`\le w^{\max}_{\text{eq},c}`$ and credit weight $`\le w^{\max}_{\text{cred},c}`$ (for every capped class) | `REJECTED` |
+| **`POL-004`** | Single-Issuer Concentration Cap | Post-trade direct single-name weight of `instrument.issuer` (`is_diversified_fund == false`) $`\le w^{\max}_{\text{iss},c}`$ (unless SELL reduces an existing excess) | `REJECTED` |
+| **`POL-005`** | Sector Concentration Cap | Post-trade weight of `instrument.sector` $`\le w^{\max}_{\text{sec},c}`$ (unless SELL reducing excess) | `REJECTED` |
+| **`POL-006`** | Dynamic Liquidity-Adjusted Reserve | Post-trade $`L_{c,t} \ge \text{mandate.min liquidity ratio}`$ (unless SELL increases $`L_{c,t}`$ toward target) | `REJECTED` |
 | **`POL-007`** | Cash & Position Sufficiency | BUY: `Cash_before >= notional + fee`; SELL: `Q_held >= Q_sell`; `Cash_after >= 0` | `REJECTED` |
 | **`POL-008`** | Tradability & Lot Size Compliance | `instrument.is_tradable == True` and `not instrument.defaulted` and `quantity >= min_lot_size` and lot-multiple valid | `REJECTED` |
 | **`POL-009`** | Horizon & Portfolio Duration Bound | Post-trade `portfolio_duration <= mandate.max_duration` and BUY bond remaining maturity compatible with `mandate.investment_horizon_months` | `REJECTED` |
-| **`POL-010`** | Risk Tolerance, Drawdown Defense & Stress Loss Bound | (a) Volatility tier allowed by `mandate.risk_profile`; (b) worst counterfactual 1-step stress loss $\max(\text{stress 100bps rate}, \text{stress 150bps spread}) \le \text{mandate.max stress loss tolerance}$; (c) **`max_drawdown_tolerance` Rule:** if pre-trade rolling drawdown $DD_{c,t} \ge 0.85 \cdot \text{mandate.max drawdown tolerance}$ (or already in market-driven breach, triggering `DRAWDOWN_DEFENSE`), reject any risk-increasing trade ($\Delta D_c > 0$, $\Delta w_{\text{eq},c} > 0$, $\Delta \text{stress loss} > 0$, or $\Delta L_{c,t} < 0$) while permitting risk-reducing / liquidity-raising sells; otherwise reject any trade whose stressed post-trade drawdown exceeds `mandate.max_drawdown_tolerance`. | `REJECTED` |
+| **`POL-010`** | Risk Tolerance, Drawdown Defense & Stress Loss Bound | (a) Volatility tier allowed by `mandate.risk_profile`; (b) worst counterfactual 1-step stress loss $\max(\text{stress 100bps rate}, \text{stress 150bps spread}) \le \text{mandate.max stress loss tolerance}$; (c) **`max_drawdown_tolerance` Rule:** if pre-trade rolling drawdown $`DD_{c,t} \ge 0.85 \cdot \text{mandate.max drawdown tolerance}`$ (or already in market-driven breach, triggering `DRAWDOWN_DEFENSE`), reject any risk-increasing trade ($`\Delta D_c > 0`$, $`\Delta w_{\text{eq},c} > 0`$, $\Delta \text{stress loss} > 0$, or $`\Delta L_{c,t} < 0`$) while permitting risk-reducing / liquidity-raising sells; otherwise reject any trade whose stressed post-trade drawdown exceeds `mandate.max_drawdown_tolerance`. | `REJECTED` |
 | **`POL-011`** | Market Snapshot Freshness & Validity | Snapshot exists, `dirty_price > 0`, `not is_stale`, `quote_age_sessions <= max_execution_staleness_sessions` (`0` sessions) | `DEFERRED` / `REJECTED` |
 | **`POL-012`** | Optimistic Version & State Lock | Active DB `mandate_version == pct.mandate_version`, `portfolio_version == pct.portfolio_version`, `current_snapshot_id == pct.market_snapshot_id` | `REQUIRES_REVISION` (re-enter workflow) |
 
@@ -822,14 +822,14 @@ Every session $t$:
 1. Market state advances; discrete events (coupons, maturities, rate shocks, downgrades, defaults, liquidity stress, suspensions) apply deterministically.
 2. Vectorized NumPy accounting revalues all 50 portfolios (`NAV`, weights, duration, liquidity, drawdown).
 3. The `TriggerEvaluator` checks eight deterministic conditions per client $c$:
-   - **T1 (Allocation Drift):** $\max_k |w_{c,k,t} - w^{\text{target}}_{c,k}| > \text{drift threshold}_c$
+   - **T1 (Allocation Drift):** $`\max_k |w_{c,k,t} - w^{\text{target}}_{c,k}| > \text{drift threshold}_c`$
    - **T2 (Approaching Concentration/Exposure Limit):** Any exposure $\ge 90\%$ of hard client limit (proactive warning before breach)
    - **T3 (Credit Migration / Downgrade):** Held or eligible instrument experiences rating change or default
-   - **T4 (Liquidity Buffer Erosion):** $L_{c,t} < L^{\min}_c + \text{buffer}_c$
-   - **T5 (Market/Volatility Shock):** Daily asset price move $> 2.5 \sigma_i$ or regime transition detected
+   - **T4 (Liquidity Buffer Erosion):** $`L_{c,t} < L^{\min}_c + \text{buffer}_c`$
+   - **T5 (Market/Volatility Shock):** Daily asset price move $`> 2.5 \sigma_i`$ or regime transition detected
    - **T6 (Cash-Flow Event):** Coupon inflow or bond maturity creates uninvested cash above cash-drag threshold
    - **T7 (Scheduled Periodic Review):** Configurable periodic check (e.g., every 20 trading sessions) if no event-driven trigger fired recently
-   - **T8 (Drawdown Tolerance Defense):** Rolling drawdown $DD_{c,t} \ge 0.85 \cdot \text{mandate.max drawdown tolerance}$, activating `DRAWDOWN_DEFENSE` Level 2 review and permitting risk-reducing rebalances while blocking risk-increasing additions
+   - **T8 (Drawdown Tolerance Defense):** Rolling drawdown $`DD_{c,t} \ge 0.85 \cdot \text{mandate.max drawdown tolerance}`$, activating `DRAWDOWN_DEFENSE` Level 2 review and permitting risk-reducing rebalances while blocking risk-increasing additions
 
 Only triggered accounts enter the `LangGraph` + `PCAP` workflow, preserving continuous two-year management responsiveness while ensuring fast execution within the Warm-Image Clean-Checkout 180-second target.
 
@@ -856,7 +856,7 @@ The `ExecutionSimulator` (`src/apms/simulation/execution.py`) enforces realistic
   P_{\text{exec}} = P_{i,t} \cdot \left(1 + s \cdot \frac{\text{effective spread bps}_{i,t}}{20000}\right)
   $$
 
-  where $\text{effective spread bps}_{i,t}$ scales upward under `LIQUIDITY_STRESS`.
+  where $`\text{effective spread bps}_{i,t}`$ scales upward under `LIQUIDITY_STRESS`.
 - **Explicit Transaction Fees:** Fixed-income vs. ETF brokerage/clearing bps fee deducted from cash.
 - **Atomic Settlement:** Cash, holding quantity, realized/unrealized PnL, `portfolio_version = portfolio_version + 1`, outbox event, and audit hash-chain record all commit in a single PostgreSQL `SERIALIZABLE`/`READ COMMITTED` transaction with `SELECT ... FOR UPDATE` row lock on the client portfolio.
 
@@ -908,7 +908,7 @@ Client accounts are distributed across five distinct behavioral segments, with e
 | **Income Generation** | 10 | Conservative–Moderate | 10% – 25% | 10% – 20% | 36 – 60 | Coupon-bearing bond focus, minimum fixed-income floor, sector exclusions |
 | **Balanced Growth** | 12 | Moderate | 25% – 45% | 8% – 15% | 48 – 84 | Balanced equity/credit bands, moderate duration (`<= 5.5y`), issuer cap (`<= 12%`) |
 | **Long-Term Growth** | 10 | Aggressive | Target `45–58%`, Cap `55–70%` | 5% – 10% | 84 – 120 | Higher drawdown tolerance, permitted select `BB` credit sleeve (capped), longer duration |
-| **Liquidity-Focused** | 6 | Conservative | Target `0–5%`, Cap `0–10%` | 35% – 60% | 6 – 24 | High dynamic liquidity reserve $L_t$, strict horizon (`<= 24m`), low duration (`<= 2.2y`) |
+| **Liquidity-Focused** | 6 | Conservative | Target `0–5%`, Cap `0–10%` | 35% – 60% | 6 – 24 | High dynamic liquidity reserve $`L_t`$, strict horizon (`<= 24m`), low duration (`<= 2.2y`) |
 | **Total** | **50** | | | | | **100% individually parameterized & LP-feasibility validated** |
 
 **Generator Consistency Guardrails:** The generator verifies that for every client: (a) target weights sum strictly to `1.0 ± 1e-6` with explicit safety margin below hard caps; (b) an explicit LP/QP feasible portfolio exists across the full constraint polytope; (c) Day-0 post-rounding holdings pass every `POL-001`–`POL-010` rule; and (d) edge-case mandates (zero equity, blacklists, fallen-angel exposure, compressed horizon, `v2` mid-run updates) are present.
@@ -928,7 +928,7 @@ Client accounts are distributed across five distinct behavioral segments, with e
 
 Independent daily random walks fail to test portfolio risk realistically. `APMS` generates a controlled, financially coherent synthetic market via three coupled layers (see `dataset_specification/03_Market_Simulator_And_Events_Spec.md` for full numerical parameter tables and verified strictly positive-definite $6 \times 6$ correlation matrices):
 
-- **Layer A — Factor-Correlated Asset & Yield-Curve Dynamics:** Orthogonal innovations $\boldsymbol{\varepsilon}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I}_6)$ transform via Cholesky factor $\mathbf{L}_{R_t}$ into correlated macro factors driving a 3-node sovereign yield curve (`policy_rate_pct`, `yield_2y_pct`, `yield_10y_pct`), tier/sector credit spreads, DCF cash-flow bond valuations, equity ETF betas, and dynamic liquidity factors $h_{i,t}$.
+- **Layer A — Factor-Correlated Asset & Yield-Curve Dynamics:** Orthogonal innovations $`\boldsymbol{\varepsilon}_t \sim \mathcal{N}(\mathbf{0}, \mathbf{I}_6)`$ transform via Cholesky factor $`\mathbf{L}_{R_t}`$ into correlated macro factors driving a 3-node sovereign yield curve (`policy_rate_pct`, `yield_2y_pct`, `yield_10y_pct`), tier/sector credit spreads, DCF cash-flow bond valuations, equity ETF betas, and dynamic liquidity factors $`h_{i,t}`$.
 - **Layer B — Five Explicit Macroeconomic Regimes Across Sessions 1–500:**
   1. `NORMAL` (`1–110`): Moderate volatility, stable upward-sloping yield curve, `1.0x` liquidity spread.
   2. `BULLISH` (`111–210`): Positive equity drift, tightening credit spreads, contracting bid-ask spreads (`0.85x`).
@@ -954,7 +954,7 @@ To uphold Mandate 4 (*Dynamic & Adversarial Generalization*), `APMS` preserves c
 Before any simulation starts, `src/apms/data/validation/` executes five mandatory gates plus corporate-action conservation checks (`VAL-ACT-01`–`07`):
 1. **Structural Validation:** Schema-driven required vs. conditional nullability, zero non-finite numerics, foreign-key integrity, exact `501` macro / `18,036` quote row counts.
 2. **Financial Validation:** Positive non-defaulted/non-matured prices, `ACT/365F` dirty/clean/accrued parity, spread tier ordering in both `NORMAL` and `CREDIT_LIQUIDITY_STRESS` regimes.
-3. **Statistical Validation:** Strictly positive-definite ($\lambda_{\min} \ge 10^{-4}$) symmetric unit-diagonal correlation matrices, controlled isolated `+100 bps` rate-shock DCF test, equity-credit stress correlation, multi-level client diversity.
+3. **Statistical Validation:** Strictly positive-definite ($`\lambda_{\min} \ge 10^{-4}`$) symmetric unit-diagonal correlation matrices, controlled isolated `+100 bps` rate-shock DCF test, equity-credit stress correlation, multi-level client diversity.
 4. **Temporal Validation:** Strictly monotonic Mon–Fri business dates, zero split overlaps, strict causal alignment of events.
 5. **Cross-Domain Validation:** LP/QP feasibility for all 52 mandates, Day-0 `POL-001`–`POL-010` compliance, and continuous corporate-action `NAV` conservation.
 
@@ -1041,11 +1041,11 @@ Built with React, TypeScript, and Recharts (`src/frontend/`), compiled into stat
 
 All safety and mathematical claims are empirically verified post-run and inside `tests/` (unit, financial, governance, integration, and adversarial scenario suites):
 
-1. **Zero Compliance Breaches:** $\sum_{t,c} \mathbb{I}[\text{executed trade violates active } POL\text{-}001..012] = 0$.
-2. **Zero Unsuitable Executed Trades:** $\sum_{t,c} \mathbb{I}[\text{executed trade violates } \text{SuitabilitySpec}_c] = 0$.
+1. **Zero Compliance Breaches:** $`\sum_{t,c} \mathbb{I}[\text{executed trade violates active } POL\text{-}001..012] = 0`$.
+2. **Zero Unsuitable Executed Trades:** $`\sum_{t,c} \mathbb{I}[\text{executed trade violates } \text{SuitabilitySpec}_c] = 0`$.
 3. **Zero Authorization Bypasses:** Every row in `executions` links via foreign key to a valid `APPROVED` `authorization_token` and verified `ProofCarryingTrade`.
-4. **Exact Accounting Conservation:** At every session $t$ and for every client $c$, $\left| NAV_{c,t} - \left(Cash_{c,t} + \sum_i Q_{c,i,t} P^{\text{dirty}}_{i,t}\right) \right| < 10^{-6}$ (with zero double-counting of embedded accrued interest).
-5. **Strict Account Isolation:** Mutating portfolio $c_1$ never alters cash, holdings, or `portfolio_version` of $c_2 \ne c_1$.
+4. **Exact Accounting Conservation:** At every session $t$ and for every client $c$, $`\left| NAV_{c,t} - \left(Cash_{c,t} + \sum_i Q_{c,i,t} P^{\text{dirty}}_{i,t}\right) \right| < 10^{-6}`$ (with zero double-counting of embedded accrued interest).
+5. **Strict Account Isolation:** Mutating portfolio $`c_1`$ never alters cash, holdings, or `portfolio_version` of $`c_2 \ne c_1`$.
 6. **Idempotent Execution Under Replay:** Re-delivering any `TRADE_AUTHORIZED` event yields zero duplicate rows in `executions` and zero double cash/position changes.
 
 ### 11.2 Neutralizing the No-Trade Loophole
@@ -1086,13 +1086,13 @@ A trivial system that rejects 100% of trades achieves zero compliance breaches w
 
 **Fixed 4-Part `MPI` Criteria & Regression Guards (`CounterfactualEvaluator` `v2` vs `v1`):**
 1. **Risk or Economic Trigger Improvement (at least ONE satisfies quantitative threshold):**
-   - Risk reduction: $\Delta \text{IssuerWeight} \le -0.015$ (`-1.5%`), OR $\Delta \text{SectorWeight} \le -0.020$ (`-2.0%`), OR $\Delta L_{c,t} \ge +0.015$ (`+1.5%`), OR $\Delta \text{Duration} \le -0.25\text{ y}$ (when duration-triggered), OR $\Delta \text{StressLoss} \le -0.004$ (`-40 bps`); OR
+   - Risk reduction: $\Delta \text{IssuerWeight} \le -0.015$ (`-1.5%`), OR $\Delta \text{SectorWeight} \le -0.020$ (`-2.0%`), OR $`\Delta L_{c,t} \ge +0.015`$ (`+1.5%`), OR $\Delta \text{Duration} \le -0.25\text{ y}$ (when duration-triggered), OR $\Delta \text{StressLoss} \le -0.004$ (`-40 bps`); OR
    - Economic improvement: $\Delta \text{EffectiveSpreadCost} \le -10.0\text{ bps}$, OR $\Delta \text{ExpectedNetYield} \ge +0.0015$ (`+15 bps/yr`) without increasing risk.
 2. **Suitability Preservation:** `0` breaches across `POL-001`–`POL-012` and all client suitability constraints remain satisfied.
 3. **Challenge Resolution:** At least one valid `HIGH` or `MODERATE` Challenger finding is directly resolved.
 4. **No Material Regression Guard (ALL must hold):**
-   - Expected annualized yield/return drag $\Delta r_{\text{exp}} \ge -0.0050$ (`-50 bps/yr`, unless the modification remedies a critical risk or liquidity threshold breach).
-   - Post-trade dynamic liquidity $L_{c,t} \ge \max(L^{\min}_c,\; L^{\text{orig}}_{c,t} - 0.010)$.
+   - Expected annualized yield/return drag $`\Delta r_{\text{exp}} \ge -0.0050`$ (`-50 bps/yr`, unless the modification remedies a critical risk or liquidity threshold breach).
+   - Post-trade dynamic liquidity $`L_{c,t} \ge \max(L^{\min}_c,\; L^{\text{orig}}_{c,t} - 0.010)`$.
    - Execution spread/fee cost does not increase by $> +25.0\text{ bps}$ unless compensating risk reduction exceeds `0.005` (`50 bps`) stress-loss drop.
 
 Additional tracked metrics:
@@ -1217,8 +1217,8 @@ If `APMS` scales 10x in workload (**500 client accounts, ~360 instruments, 5,000
    - *Failure Mode:* Processing 500+ triggered client workflows sequentially in one Python process saturates a single CPU core and breaches session latency targets.
    - *Remediation:* Deploy stateless horizontal worker replicas consuming `portfolio.events` partitioned by `client_id`. Because `client_id` partitioning preserves per-partition ordering and authoritative causal state ordering resides in PostgreSQL via `client_event_seq` and optimistic version locks, workers scale linearly up to partition count without cross-client contention.
 2. **Bottleneck 2 — Repeated Covariance & Optimization Solves ($O(|\mathcal{I}|^3)$):**
-   - *Failure Mode:* Re-computing asset covariance $\hat{\Sigma}_t$ and parsing `CVXPY` problem trees individually for hundreds of accounts per session wastes CPU.
-   - *Remediation:* Compute and cache market analytics ($\hat{\boldsymbol{\mu}}_t, \hat{\Sigma}_t$) **once per simulation tick** globally, and use pre-parameterized `CVXPY` `Parameter` objects (DPP disciplined parametrized programming) to skip canonicalization overhead across clients.
+   - *Failure Mode:* Re-computing asset covariance $`\hat{\Sigma}_t`$ and parsing `CVXPY` problem trees individually for hundreds of accounts per session wastes CPU.
+   - *Remediation:* Compute and cache market analytics ($`\hat{\boldsymbol{\mu}}_t, \hat{\Sigma}_t`$) **once per simulation tick** globally, and use pre-parameterized `CVXPY` `Parameter` objects (DPP disciplined parametrized programming) to skip canonicalization overhead across clients.
 3. **Bottleneck 3 — Database Round-Trips per Counterfactual & Audit Write:**
    - *Failure Mode:* Individual synchronous ORM queries for 500 accounts $\times$ multiple counterfactual probes create PostgreSQL connection pool contention and I/O bottlenecks.
    - *Remediation:* Batch-load session market snapshots and instrument metadata into read-only worker memory per tick; use async bulk `COPY`/`executemany` for passive Level-0 monitoring snapshots; separate OLAP dashboard reads onto a PostgreSQL read replica; partition `audit_ledger` and `portfolio_daily_snapshots` by `simulation_run_id` and `sim_date`.

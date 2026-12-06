@@ -20,7 +20,7 @@ This document defines every field, type, unit, valid domain, nullability status 
 | `num_instruments` | `int` | `36` | Exact number of instruments generated. |
 | `num_sessions` | `int` | `500` | Number of trading sessions (`1..500`, plus `0` Day-0 baseline = `501` snapshots). |
 | `splits` | `object` | `{dev: [1, 250], val: [251, 375], eval: [376, 500]}` | Non-overlapping chronological windows. |
-| `regimes` | `list[object]` | 5 contiguous blocks covering `1..500` with exact $6 \times 6$ $\mathbf{C}_R$ matrices & params | Complete numerical market regime specifications. |
+| `regimes` | `list[object]` | 5 contiguous blocks covering `1..500` with exact $6 \times 6$ $`\mathbf{C}_R`$ matrices & params | Complete numerical market regime specifications. |
 | `discrete_events` | `list[object]` | 17 explicit non-coupon event descriptors | Pre-registered event schedule (`EVT-001`–`EVT-017`; periodic coupons are schedule-driven from `instruments.coupon_sessions`). |
 
 ---
@@ -63,7 +63,7 @@ Top-level JSON structure: `{ "schema_version": "1.0.0", "issuers": [...], "instr
 | `modified_duration` | `float` | `>= 0.0` (years) | Required | Session-0 analytical modified duration (`0.0` for Cash/Equity ETF; target duration for Bond ETF). |
 | `convexity` | `float` | `>= 0.0` | Required | Session-0 analytical convexity (`0.0` for Cash/Equity ETF). |
 | `liquidity_tier` | `enum` | `TIER_1_HIGH`, `TIER_2_MODERATE`, `TIER_3_LOW` | Required | Baseline liquidity tier. |
-| `base_liquidity_haircut` | `float` | `0.0 .. 1.0` | Required | Baseline liquidity reserve multiplier $h^{\text{base}}_i$ (`1.00` Cash, `0.98` MM, `0.95`/`0.85` Gov, `0.80` Bond ETF, `0.75` Equity ETF, `0.55` Corp T2, `0.25` Corp T3). |
+| `base_liquidity_haircut` | `float` | `0.0 .. 1.0` | Required | Baseline liquidity reserve multiplier $`h^{\text{base}}_i`$ (`1.00` Cash, `0.98` MM, `0.95`/`0.85` Gov, `0.80` Bond ETF, `0.75` Equity ETF, `0.55` Corp T2, `0.25` Corp T3). |
 | `base_spread_bps` | `float` | `>= 0.0` | Required | Normal-regime round-trip bid-ask spread in basis points. |
 | `transaction_fee_bps` | `float` | `>= 0.0` (`0` Cash, `2` Gov/MM, `5` ETF, `8` Corp) | Required | Explicit brokerage/clearing fee in bps. |
 | `equity_beta` | `float` | `0.0` (non-equity), `0.75 .. 1.20` (`EQUITY_ETF`) | Required | Market factor beta for equity ETF return equation. |
@@ -100,12 +100,12 @@ Top-level JSON structure: `{ "schema_version": "1.0.0", "issuers": [...], "instr
 | `max_credit_exposure` | `float` | `0.00 .. 0.80`; strictly `>= target_weights["CORP_BOND"]` | Required | Hard corporate credit ceiling (`POL-003`). |
 | `max_issuer_exposure` | `float` | `0.06 .. 0.25` | Required | Hard single-issuer ceiling on non-diversified issuers (`POL-004`). |
 | `max_sector_exposure` | `float` | `0.15 .. 0.45` | Required | Hard single-sector ceiling (`POL-005`). |
-| `min_liquidity_ratio` | `float` | `0.05 .. 0.60` | Required | Minimum dynamic Liquidity-Adjusted Reserve $L_{c,t}$ (`POL-006`). |
+| `min_liquidity_ratio` | `float` | `0.05 .. 0.60` | Required | Minimum dynamic Liquidity-Adjusted Reserve $`L_{c,t}`$ (`POL-006`). |
 | `max_credit_tier` | `int` | `2..5` (`2=AA`, `3=A`, `4=BBB`, `5=BB`) | Required | Maximum permissible credit tier for debt BUY (`POL-002`). |
 | `max_duration` | `float` | `1.0 .. 10.0` (years) | Required | Hard post-trade duration cap (`POL-009`). |
 | `max_drawdown_tolerance` | `float` | `0.05 .. 0.35` | Required | Maximum historical peak-to-trough portfolio drawdown tolerance (triggers Level 2 risk review). |
 | `max_stress_loss_tolerance` | `float` | `0.02 .. 0.20` | Required | Hard post-trade ceiling on counterfactual `+100 bps` rate / `+150 bps` spread 1-step stress loss (`POL-010`). |
-| `risk_aversion_lambda` | `float` | `0.5 .. 12.0` | Required | `CVXPY` variance penalty weight $\lambda_c$. |
+| `risk_aversion_lambda` | `float` | `0.5 .. 12.0` | Required | `CVXPY` variance penalty weight $`\lambda_c`$. |
 | `rebalance_cadence_sessions` | `int` | `20` | Required | Periodic review cadence (`T7`). |
 | `restricted_instruments` | `list[str]` | Valid `instrument_id`s | Required | Instrument blacklist (`POL-001`). |
 | `restricted_classes` | `list[str]` | Valid `asset_class`es | Required | Prohibited asset classes (`POL-001`). |
@@ -124,7 +124,7 @@ Top-level JSON structure: `{ "schema_version": "1.0.0", "issuers": [...], "instr
 | `accrued_interest_breakdown` | `float` | `>= 0.0` | Required | Informational sum of Day-0 accrued bond coupon interest (already embedded inside dirty prices; never added again to `NAV`). |
 | `holdings` | `list[object]` | `[{instrument_id, quantity > 0, cost_basis_dirty_price > 0}]` | Required | Lot-rounded non-operating-cash holdings (may include `INS-CASH-02` overnight sweep; `cost_basis_dirty_price` uses Day-0 dirty price). |
 | `day0_nav` | `float` | `abs(day0_nav - initial_capital) < 1e-2` | Required | Verified `cash_balance + sum(quantity * dirty_price_0)`. |
-| `day0_liquidity_ratio` | `float` | `>= mandate.min_liquidity_ratio` | Required | Verified Day-0 dynamic reserve $L_{c,0}$. |
+| `day0_liquidity_ratio` | `float` | `>= mandate.min_liquidity_ratio` | Required | Verified Day-0 dynamic reserve $`L_{c,0}`$. |
 | `day0_compliance_status` | `str` | `"PASS"` | Required | Verified compliant against `POL-001`–`POL-010`. |
 
 ---
@@ -168,7 +168,7 @@ Top-level JSON structure: `{ "schema_version": "1.0.0", "issuers": [...], "instr
 | `modified_duration` | `float` | `>= 0.0` (years) | Required | Dynamic analytical modified duration on `sim_session`. |
 | `convexity` | `float` | `>= 0.0` | Required | Dynamic analytical convexity on `sim_session`. |
 | `effective_spread_bps` | `float` | `>= 0.0` (permits contraction `< base_spread_bps` in `BULLISH`) | Required | Regime- and factor-scaled round-trip bid-ask spread for execution slippage. |
-| `liquidity_factor` | `float` | `0.0 .. 1.0` | Required | Dynamic liquidity reserve weight $h_{i,t}$ (`0.0` if suspended/defaulted/matured). |
+| `liquidity_factor` | `float` | `0.0 .. 1.0` | Required | Dynamic liquidity reserve weight $`h_{i,t}`$ (`0.0` if suspended/defaulted/matured). |
 | `quote_as_of_session` | `int` | `<= sim_session` | Required | Session index of the latest valid fresh observation. |
 | `quote_age_sessions` | `int` | `sim_session - quote_as_of_session` (`>= 0`) | Required | Age in sessions; `0` when fresh, `>= 1` when `is_stale == true`. |
 | `is_tradable` | `bool` | `true` / `false` | Required | False during suspension, post-maturity, or post-default. |

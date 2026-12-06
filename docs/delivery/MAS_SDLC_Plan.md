@@ -111,17 +111,17 @@ flowchart TD
 - **Files:** `src/apms/financial/portfolio.py`, `src/apms/financial/accounting.py`
 - **Design Scope:**
   - Vectorized NumPy batch valuation across $N$ client accounts (`NAV = cash_balance + sum(Q * dirty_price)`), operating cash (`INS-CASH-01` strictly via `cash_balance`) vs. overnight sweep (`INS-CASH-02` inside `holdings` with liquidity factor `1.0`).
-  - Computes per-client asset-class weights, exempt-aware corporate issuer weights (`is_issuer_cap_applicable`), corporate sector weights (`is_sector_cap_applicable`), portfolio modified duration $D_{c,t}$, concentration index $HHI_{c,t}$ (excluding `CASH`), dynamic Liquidity-Adjusted Reserve $L_{c,t}$, `peak_nav`, and rolling peak-to-trough drawdown $DD_{c,t} = 1 - NAV_{c,t} / \text{peak nav}$.
+  - Computes per-client asset-class weights, exempt-aware corporate issuer weights (`is_issuer_cap_applicable`), corporate sector weights (`is_sector_cap_applicable`), portfolio modified duration $`D_{c,t}`$, concentration index $`HHI_{c,t}`$ (excluding `CASH`), dynamic Liquidity-Adjusted Reserve $`L_{c,t}`$, `peak_nav`, and rolling peak-to-trough drawdown $`DD_{c,t} = 1 - NAV_{c,t} / \text{peak nav}`$.
   - Enforces hard accounting assertions (`|NAV - (Cash + sum(Q * dirty_price))| < 1e-6`, `Cash >= 0`, `Q >= 0`, universal `CashFlowPaid` return reconciliation).
 - **Verification Target (`tests/financial/test_d2_2_accounting.py`):** Randomized property-style sequences over 1,000+ valid buys, sells, coupons, maturities, and defaults proving zero `NAV` drift (`< 1e-6`) and strict non-negativity.
 
 #### Deliverable `D2.3` — Risk Analytics & `CVXPY` Constrained Optimizer with Feasibility Fallback
 - **Files:** `src/apms/financial/risk.py`, `src/apms/financial/optimization.py`
 - **Design Scope:**
-  - `RiskEngine`: Computes rolling EWMA/sample expected returns $\hat{\boldsymbol{\mu}}_t$, shrinkage-stabilized covariance $\hat{\Sigma}_t$ (computed **once globally per simulation tick** and cached to prevent redundant $O(|\mathcal{I}|^3)$ solves across 50 clients), Sharpe/Sortino ratios, max drawdown, and counterfactual one-step stress losses (`+100 bps` curve shock, `+150 bps` credit-spread shock).
-  - `OptimizationService`: Builds a `CVXPY` DPP pre-parameterized convex QP maximizing expected return minus variance penalty ($\frac{\lambda_c}{2} \mathbf{w}^T \hat{\Sigma}_t \mathbf{w}$), proportional transaction cost drag, and target drift penalty, subject to hard linear client bounds (`POL-001`–`POL-006`, `POL-009`).
+  - `RiskEngine`: Computes rolling EWMA/sample expected returns $`\hat{\boldsymbol{\mu}}_t`$, shrinkage-stabilized covariance $`\hat{\Sigma}_t`$ (computed **once globally per simulation tick** and cached to prevent redundant $O(|\mathcal{I}|^3)$ solves across 50 clients), Sharpe/Sortino ratios, max drawdown, and counterfactual one-step stress losses (`+100 bps` curve shock, `+150 bps` credit-spread shock).
+  - `OptimizationService`: Builds a `CVXPY` DPP pre-parameterized convex QP maximizing expected return minus variance penalty ($`\frac{\lambda_c}{2} \mathbf{w}^T \hat{\Sigma}_t \mathbf{w}`$), proportional transaction cost drag, and target drift penalty, subject to hard linear client bounds (`POL-001`–`POL-006`, `POL-009`).
   - Suppresses economically trivial micro-trades below `min_rebalance_notional_pct` (`1.0%` NAV) and switches to **de-risking priority** when `DRAWDOWN_DEFENSE` (`T8`) is active.
-  - **Deterministic Feasibility-Projection Fallback:** If exogenous downgrades or stress push an account temporarily infeasible for standard QP, solves minimum-cost liquidation / $L_1$-projection to generate compliant sell-down orders restoring feasibility first.
+  - **Deterministic Feasibility-Projection Fallback:** If exogenous downgrades or stress push an account temporarily infeasible for standard QP, solves minimum-cost liquidation / $`L_1`$-projection to generate compliant sell-down orders restoring feasibility first.
 - **Verification Target (`tests/financial/test_d2_3_optimization.py`):** All 5 risk archetypes return feasible targets; downgraded/overweight initial state triggers projection fallback and emits valid de-risking sell order; micro-trades `< 1%` NAV suppressed.
 
 #### Deliverable `D2.4` — Idempotent Simulated Execution Engine

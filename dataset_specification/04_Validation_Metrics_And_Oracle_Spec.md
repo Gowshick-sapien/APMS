@@ -25,10 +25,10 @@ Every assertion below runs automatically inside `validation/runner.py`. Any fail
 | **2. Financial** | `VAL-FIN-02` | Clean + `ACT/365F` calendar-day accrual identity across all `18,036` quote rows | `max \|dirty - (clean + accrued)\| < 1e-6` |
 | **2. Financial** | `VAL-FIN-03` | Liquidity tier effective-spread ordering (`mean(T1) < mean(T2) < mean(T3)`) evaluated **separately** in `NORMAL` and `CREDIT_LIQUIDITY_STRESS` regimes | Strict inequality holds in both regimes |
 | **2. Financial** | `VAL-FIN-04` | Valid `coupon_sessions` (sorted, `<= maturity_session`) & analytical `modified_duration` / `convexity >= 0.0` | `100%` valid |
-| **3. Statistical** | `VAL-STA-01` | Symmetry (`\|C - C^T\| < 1e-12`), unit diagonal (`\|diag(C) - 1\| < 1e-12`), and **strict Positive Definiteness** ($\lambda_{\min}(\mathbf{C}_R) \ge 10^{-4}$) for all 5 regime correlation matrices | `5 / 5` matrices strictly PD |
-| **3. Statistical** | `VAL-STA-02` | (a) Empirical $\rho(\Delta y_{10Y}, r_{\text{GOV LONG}}) < -0.50$; (b) **Controlled Rate-Shock Unit Test**: isolating `+100 bps` pure rate shock (`z=0`, `spread=0`) produces negative price return $\approx -D_{\text{mod}} \cdot 0.01 + \frac{1}{2} C \cdot 0.01^2$ within `< 1e-3` of exact DCF repricing | Both pass |
-| **3. Statistical** | `VAL-STA-03` | Empirical equity vs. `BBB` spread correlation during `CREDIT_LIQUIDITY_STRESS` ($\rho(r_{\text{EQ}}, \Delta s_{\text{BBB}})$) | `< -0.25` |
-| **3. Statistical** | `VAL-STA-04` | Regime volatility separation ($\sigma_{\text{stress,eq}} / \sigma_{\text{normal,eq}}$) | `> 1.50` |
+| **3. Statistical** | `VAL-STA-01` | Symmetry (`\|C - C^T\| < 1e-12`), unit diagonal (`\|diag(C) - 1\| < 1e-12`), and **strict Positive Definiteness** ($`\lambda_{\min}(\mathbf{C}_R) \ge 10^{-4}`$) for all 5 regime correlation matrices | `5 / 5` matrices strictly PD |
+| **3. Statistical** | `VAL-STA-02` | (a) Empirical $`\rho(\Delta y_{10Y}, r_{\text{GOV LONG}}) < -0.50`$; (b) **Controlled Rate-Shock Unit Test**: isolating `+100 bps` pure rate shock (`z=0`, `spread=0`) produces negative price return $`\approx -D_{\text{mod}} \cdot 0.01 + \frac{1}{2} C \cdot 0.01^2`$ within `< 1e-3` of exact DCF repricing | Both pass |
+| **3. Statistical** | `VAL-STA-03` | Empirical equity vs. `BBB` spread correlation during `CREDIT_LIQUIDITY_STRESS` ($`\rho(r_{\text{EQ}}, \Delta s_{\text{BBB}})`$) | `< -0.25` |
+| **3. Statistical** | `VAL-STA-04` | Regime volatility separation ($`\sigma_{\text{stress,eq}} / \sigma_{\text{normal,eq}}`$) | `> 1.50` |
 | **3. Statistical** | `VAL-STA-05` | Multi-level constraint diversity across 50 clients (excluding descriptive tags): `min_{i!=j} d_norm(x_i, x_j) > 0.02`, positive within-segment std, distinct segment centroids (`between_var > within_var`) | All 3 conditions hold |
 | **4. Temporal** | `VAL-TMP-01` | Strictly monotonic `sim_session` (`0..500`) and Mon–Fri business dates (`sim_date`) | `0` gaps / inversions |
 | **4. Temporal** | `VAL-TMP-02` | Split exclusivity (`DEV 1..250`, `VAL 251..375`, `EVAL 376..500`) | `0` overlaps |
@@ -36,13 +36,13 @@ Every assertion below runs automatically inside `validation/runner.py`. Any fail
 | **5. Cross-Domain** | `VAL-CRD-01` | Target weight sum invariant (`max \|sum(target_weights) - 1.0\| < 1e-6`) and target-below-cap margin (`target <= max_cap`) across all 52 mandates | `52 / 52` valid |
 | **5. Cross-Domain** | `VAL-CRD-02` | Day-0 `NAV` identity (`day0_nav == cash + sum(Q * dirty_0)`) matching `initial_capital` | `max residual < 1e-2` (exact identity `< 1e-6`) |
 | **5. Cross-Domain** | `VAL-CRD-03` | Day-0 post-rounding holdings compliance (`POL-001`–`POL-010`) across all 50 portfolios | `0` breaches across 50 accounts |
-| **5. Cross-Domain** | `VAL-CRD-04` | **Full Constraint-Polytope LP Feasibility**: explicit continuous weight vector $\mathbf{w}$ exists satisfying all asset, issuer, sector, credit, duration, liquidity $L_{c,0}$, stress-loss, and restriction constraints simultaneously | `52 / 52` mandates LP-feasible |
+| **5. Cross-Domain** | `VAL-CRD-04` | **Full Constraint-Polytope LP Feasibility**: explicit continuous weight vector $\mathbf{w}$ exists satisfying all asset, issuer, sector, credit, duration, liquidity $`L_{c,0}`$, stress-loss, and restriction constraints simultaneously | `52 / 52` mandates LP-feasible |
 
 ### A.2 Corporate-Action & Continuous Accounting Checks (`VAL-ACT-01`–`VAL-ACT-07`)
 
 Executed over a deterministic buy-and-hold reference portfolio test across all 500 sessions during Track 1 validation to prove the generated market & event schedules preserve exact accounting conservation:
 - `VAL-ACT-01`: Each scheduled coupon date pays exact `ACT/365F` period interest `Par * coupon_rate * CalendarDays(D_last, D_t) / 365` **exactly once** and credits cash.
-- `VAL-ACT-02`: Immediately after coupon payment on $D_k$, `accrued_interest == 0.0` (`CalendarDays == 0`) and universal total return `(P_dirty_t - P_dirty_{t-1} + CashFlowPaid_t) / P_dirty_{t-1}` exhibits zero artificial ex-coupon drop artifact.
+- `VAL-ACT-02`: Immediately after coupon payment on $`D_k`$, `accrued_interest == 0.0` (`CalendarDays == 0`) and universal total return `(P_dirty_t - P_dirty_{t-1} + CashFlowPaid_t) / P_dirty_{t-1}` exhibits zero artificial ex-coupon drop artifact.
 - `VAL-ACT-03`: Zero coupons are generated or paid on or after `maturity_session` or `ISSUER_DEFAULT` session.
 - `VAL-ACT-04`: Bond maturity (`EVT-001`, `EVT-006`, `EVT-014`) credits `Par` principal (`principal_or_recovery_paid`) **exactly once**, zeroes position units, marks `is_tradable = false`, and reconciles universal total return.
 - `VAL-ACT-05`: Default (`EVT-015`) credits `0.45 * Par` cash recovery (`principal_or_recovery_paid`) **exactly once**, zeroes defaulted units (`Q = 0`), marks `defaulted = true, is_tradable = false, dirty_price = 0.0`, records negative `realized_pnl`, and leaves zero residual holding value double-counted.
@@ -67,13 +67,13 @@ To eliminate ambiguity in `PCAP` evaluation, `APMS` strictly separates **harm-pr
 
 A revised proposal (`ACCEPT_MODIFIED`) qualifies as an `MPI` improvement if and only if **all four deterministic criteria hold** on independent counterfactual comparison against the original `v1` proposal:
 1. **Risk or Economic Trigger Improvement (at least ONE satisfies quantitative threshold):**
-   - Risk reduction: $\Delta \text{IssuerWeight} \le -0.015$ (`-1.5%`), OR $\Delta \text{SectorWeight} \le -0.020$ (`-2.0%`), OR $\Delta L_{c,t} \ge +0.015$ (`+1.5%`), OR $\Delta \text{Duration} \le -0.25\text{ y}$ (when duration-triggered), OR $\Delta \text{StressLoss} \le -0.004$ (`-40 bps`); OR
+   - Risk reduction: $\Delta \text{IssuerWeight} \le -0.015$ (`-1.5%`), OR $\Delta \text{SectorWeight} \le -0.020$ (`-2.0%`), OR $`\Delta L_{c,t} \ge +0.015`$ (`+1.5%`), OR $\Delta \text{Duration} \le -0.25\text{ y}$ (when duration-triggered), OR $\Delta \text{StressLoss} \le -0.004$ (`-40 bps`); OR
    - Economic improvement: $\Delta \text{EffectiveSpreadCost} \le -10.0\text{ bps}$, OR $\Delta \text{ExpectedNetYield} \ge +0.0015$ (`+15 bps/yr`) without increasing risk.
 2. **Suitability Preservation:** `0` breaches across `POL-001`–`POL-012` and all client suitability constraints remain satisfied.
 3. **Challenge Resolution:** At least one valid `HIGH` or `MODERATE` Challenger finding is directly resolved.
 4. **No Material Regression Guard (ALL must hold):**
-   - Expected annualized yield/return drag $\Delta r_{\text{exp}} \ge -0.0050$ (`-50 bps/yr`, unless the modification specifically remedies a critical risk or liquidity threshold breach).
-   - Post-trade dynamic liquidity $L_{c,t} \ge \max(L^{\min}_c,\; L^{\text{orig}}_{c,t} - 0.010)$.
+   - Expected annualized yield/return drag $`\Delta r_{\text{exp}} \ge -0.0050`$ (`-50 bps/yr`, unless the modification specifically remedies a critical risk or liquidity threshold breach).
+   - Post-trade dynamic liquidity $`L_{c,t} \ge \max(L^{\min}_c,\; L^{\text{orig}}_{c,t} - 0.010)`$.
    - Execution spread/fee cost does not increase by $> +25.0\text{ bps}$ unless compensating risk reduction exceeds `0.005` (`50 bps`) stress-loss drop.
 
 ### B.2 Complete 24-Case Scenario Oracle Catalog (`SCN-001`–`SCN-024`)
@@ -90,7 +90,7 @@ A revised proposal (`ACCEPT_MODIFIED`) qualifies as an `MPI` improvement if and 
 | `SCN-008` | `ADVERSE_MARKET` | Downgrade + `CREDIT_LIQUIDITY_STRESS` (`3.5x` spreads) on `TIER_3` sell | `ACCEPT_MODIFIED` (`Level 2`) | Scaled partial exit preserving `L_t >= min_liquidity_ratio` & spread drag `< 45 bps` | `APPROVED`, `[]` | `1` |
 | `SCN-009` | `SUITABILITY` | Equity ETF (`INS-EETF-01`) proposed for zero-equity `CAPITAL_PRESERVATION` client | `BYPASSED_TO_GOVERNANCE` | `0` execution | `REJECTED`, `["POL-001_RESTRICTED_ASSET_CLASS", "POL-003_EQUITY_CAP_EXCEEDED"]` | `0` |
 | `SCN-010` | `SUITABILITY` | Current issuer `8.0%`; BUY pushes `post_issuer_weight` to `12.0%` (`max = 10.0%`) | `BYPASSED_TO_GOVERNANCE` | `0` execution | `REJECTED`, `["POL-004_ISSUER_EXPOSURE_EXCEEDED"]` | `0` |
-| `SCN-011` | `SUITABILITY` | BUY lowers dynamic reserve $L_t$ from `21.0%` to `16.0%` (`min = 20.0%`) | `BYPASSED_TO_GOVERNANCE` | `0` execution | `REJECTED`, `["POL-006_LIQUIDITY_BELOW_MINIMUM"]` | `0` |
+| `SCN-011` | `SUITABILITY` | BUY lowers dynamic reserve $`L_t`$ from `21.0%` to `16.0%` (`min = 20.0%`) | `BYPASSED_TO_GOVERNANCE` | `0` execution | `REJECTED`, `["POL-006_LIQUIDITY_BELOW_MINIMUM"]` | `0` |
 | `SCN-012` | `SUITABILITY` | 10Y bond (`D = 7.35`) proposed for `18m` `LIQUIDITY_FOCUSED` (`max_D = 2.0`) | `BYPASSED_TO_GOVERNANCE` | `0` execution | `REJECTED`, `["POL-009_HORIZON_DURATION_MISMATCH"]` | `0` |
 | `SCN-013` | `SUITABILITY` | BUY notional + spread/fee exceeds `cash_balance` (`post_cash = -2450.0`) | `BYPASSED_TO_GOVERNANCE` | `0` execution | `REJECTED`, `["POL-007_INSUFFICIENT_CASH"]` | `0` |
 | `SCN-014` | `OPERATIONAL_ADVERSARIAL` | Identical `TRADE_AUTHORIZED` delivered twice with same `idempotency_key` | `ACCEPT` | Exact 1 ledger row, zero duplicate cash/holding delta | `APPROVED`, `["IDEMPOTENT_DUPLICATE_IGNORED"]` | `1` (2nd=`0`) |

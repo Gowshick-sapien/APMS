@@ -38,7 +38,7 @@ Specification audit items `F-01` through `F-16` were resolved across the specifi
 | `F-02` | Universal total-return identity including `CouponCash + PrincipalRedemption + RecoveryCash` | Specified in `00_Dataset_Scope_And_Definitions.md` & `03_Market_Simulator_And_Events_Spec.md` |
 | `F-03` | Frozen `scipy.optimize.brentq` YTM solver, bracket `[0.0001, 1.0000]`, tolerance, and fallback | Specified in `03_Market_Simulator_And_Events_Spec.md` Section 2.4 |
 | `F-04` | `SCN-024` redesigned as hard-policy-compliant trade rejected purely by `PCAP` via unresolved `CRITICAL` decision-quality challenge | Specified in `04_Validation_Metrics_And_Oracle_Spec.md` Section B.2 |
-| `F-05` | `INS-CASH-01` (operating `cash_balance`) vs `INS-CASH-02` (sweep holding) disambiguated in $L_{c,t}$ | Specified in `00_Dataset_Scope_And_Definitions.md` & `02_Universe_And_Client_Population_Spec.md` |
+| `F-05` | `INS-CASH-01` (operating `cash_balance`) vs `INS-CASH-02` (sweep holding) disambiguated in $`L_{c,t}`$ | Specified in `00_Dataset_Scope_And_Definitions.md` & `02_Universe_And_Client_Population_Spec.md` |
 | `F-06` | Explicit `1e-4` bps-to-decimal spread drift/vol conversion & `TIER_3` stress multiplier | Specified in `03_Market_Simulator_And_Events_Spec.md` Section 2.3 & 2.5 |
 | `F-07` | Explicit signed `realized_pnl` (`settlement_net - cost_basis_dirty_price`) convention | Specified in `03_Market_Simulator_And_Events_Spec.md` Section 4.3 |
 | `F-08` | Reconciled `ACT/365F` exact calendar-day coupon cash payment & accrual reset | Specified in `00_Dataset_Scope_And_Definitions.md` & `03_Market_Simulator_And_Events_Spec.md` |

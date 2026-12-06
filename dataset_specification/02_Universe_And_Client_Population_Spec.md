@@ -79,7 +79,7 @@ The investment universe comprises **36 instruments** across **13 issuers** and *
 
 ### 2.1 Segment Parameter Distributions & Target-Cap Consistency
 
-| Segment | IDs | Count | Risk Profile | Initial Capital (`INR`) | Equity Target / Max Cap | Credit Max Cap | Min Liquidity $L_t$ (`POL-006`) | Max Credit Tier (`POL-002`) | Horizon (Months) | Max Duration (`POL-009`) | Max Issuer / Sector Cap |
+| Segment | IDs | Count | Risk Profile | Initial Capital (`INR`) | Equity Target / Max Cap | Credit Max Cap | Min Liquidity $`L_t`$ (`POL-006`) | Max Credit Tier (`POL-002`) | Horizon (Months) | Max Duration (`POL-009`) | Max Issuer / Sector Cap |
 | :--- | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Capital Preservation** | `CLT-001..012` | 12 | `CONSERVATIVE` | `5M – 25M` | Target `0–10%`, Cap `0–15%` | `15% – 30%` | `15% – 30%` | `2` (`AA`) or `3` (`A`) | `12 – 36` | `2.0 – 3.5y` | Issuer `6–8%`, Sector `18–25%` |
 | **Income Generation** | `CLT-013..022` | 10 | `CONSERVATIVE` / `MODERATE` | `3M – 20M` | Target `5–18%`, Cap `10–25%` | `35% – 55%` | `10% – 20%` | `3` (`A`) or `4` (`BBB`) | `36 – 60` | `3.5 – 5.5y` | Issuer `8–10%`, Sector `22–30%` |
@@ -89,7 +89,7 @@ The investment universe comprises **36 instruments** across **13 issuers** and *
 
 **Mandatory Coupling Invariants During Client Sampling:**
 - Every sampled mandate enforces `target_equity <= max_equity_exposure - 0.03` (or both `0.0` for zero-equity accounts), `target_credit <= max_credit_exposure - 0.03`, and `target_liquidity >= min_liquidity_ratio + 0.03`.
-- **LP Feasibility Check (Required before acceptance):** For each generated mandate (`v1` and `v2`), the client generator executes an explicit linear feasibility solve finding $\mathbf{w} \in \mathbb{R}^{36}$ satisfying $\sum w_i = 1$, $w_i \ge 0$, zero weight on prohibited instruments/classes/sectors/credit tiers, and all asset-class, single-issuer (`POL-004`), sector (`POL-005`), dynamic Day-0 liquidity (`POL-006`), duration (`POL-009`), and 1-step stress loss (`POL-010`) constraints simultaneously. Any sampled parameter combination failing LP feasibility is rejected and resampled deterministically.
+- **LP Feasibility Check (Required before acceptance):** For each generated mandate (`v1` and `v2`), the client generator executes an explicit linear feasibility solve finding $\mathbf{w} \in \mathbb{R}^{36}$ satisfying $`\sum w_i = 1`$, $`w_i \ge 0`$, zero weight on prohibited instruments/classes/sectors/credit tiers, and all asset-class, single-issuer (`POL-004`), sector (`POL-005`), dynamic Day-0 liquidity (`POL-006`), duration (`POL-009`), and 1-step stress loss (`POL-010`) constraints simultaneously. Any sampled parameter combination failing LP feasibility is rejected and resampled deterministically.
 
 ### 2.2 Mandatory Adversarial & Edge-Case Client Roster
 
@@ -112,7 +112,7 @@ For each of the 50 accounts, `portfolios.py` executes this strict, deterministic
 1. **Confirm Mandate Feasibility:** Run the LP feasibility verifier on `(client, mandate_v1)` against Session-0 quotes (`dirty_price_0`).
 2. **Construct Continuous Target Portfolio:** Allocate capital across eligible instruments matching `target_weights` while capping any single non-diversified issuer at `<= 0.80 * max_issuer_exposure` and sector at `<= 0.80 * max_sector_exposure`.
 3. **Discretize to Valid Lots:** Convert dollar target allocations to valid unit quantities `Q_i = floor(alloc_i / (dirty_price_0[i] * min_lot_size[i])) * min_lot_size[i]`.
-4. **Recompute Exact Post-Rounding Weights & Residual Cash:** Compute `cash_balance = initial_capital - sum(Q_i * dirty_price_0[i])` and recompute actual post-rounding asset weights, duration, issuer/sector exposures, and dynamic liquidity $L_{c,0}$.
+4. **Recompute Exact Post-Rounding Weights & Residual Cash:** Compute `cash_balance = initial_capital - sum(Q_i * dirty_price_0[i])` and recompute actual post-rounding asset weights, duration, issuer/sector exposures, and dynamic liquidity $`L_{c,0}`$.
 5. **Residual Allocation Adjustment:** If floor-rounding leaves cash above target liquidity by `> 2%`, greedily deploy residual lots into eligible short-duration sovereign/MM instruments (`INS-MM-02`, `INS-GOV-02`) without exceeding any cap.
 6. **Record Basis & Informational Breakdown:** Set `cost_basis_dirty_price = dirty_price_0[i]` for every holding, record `accrued_interest_breakdown = sum(Q_i * accrued_interest_0[i])`, and compute `day0_nav = cash_balance + sum(Q_i * dirty_price_0[i])`.
 7. **Run All Day-0 Governance Policies (`POL-001`–`POL-010`):** Independently evaluate the actual post-rounding holdings against `mandate_v1`.

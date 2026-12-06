@@ -27,7 +27,7 @@ To prevent overengineering while maintaining rigorous evaluation integrity, `APM
 | **Credit & Default Mechanics** | Ordinal 10-tier scale (`1=AAA..4=BBB..10=D`), issuer-level downgrades/upgrades, 1 issuer default settled immediately in cash at `0.45 * Par` | Stochastic transition matrices, CDS curve bootstrapping, multi-quarter bankruptcy workouts | Immediate recovery cash settlement removes defaulted claim ambiguity while testing realized losses and NAV reconciliation cleanly. |
 | **Market Dynamics** | 3-layer model: 6-factor Cholesky correlation matrices, 3-node sovereign curve, 5 deterministic macro regimes, 17 discrete events | Scraped external feeds (Yahoo/Bloomberg), news sentiment NLP corpora, macro GDP/CPI tables | Zero external network dependencies; deterministic replay from `ROOT_SEED = 20261203`. |
 | **Client Population** | 50 individualized accounts across 5 segments, versioned mandates (`v1` + 2 scheduled `v2`), LP-verified feasible Day-0 portfolios | Unstructured PDF Investment Policy Statements (IPS), KYC/AML PII, tax-lot harvesting | Structured mandates keep MVP deterministic; unstructured IPS extraction remains pluggable via `MandateExtractorProtocol`. |
-| **Execution & Liquidity** | `TIER_1_HIGH`, `TIER_2_MODERATE`, `TIER_3_LOW`, dynamic liquidity-adjusted reserve $L_{c,t}$, regime-scaled spreads, `is_tradable`, `min_lot_size` | Partial multi-day fills, square-root market impact, margin leverage, short selling | Dynamic haircuts $h_{i,t}$ tie portfolio liquidity directly to market stress and trading suspensions. |
+| **Execution & Liquidity** | `TIER_1_HIGH`, `TIER_2_MODERATE`, `TIER_3_LOW`, dynamic liquidity-adjusted reserve $`L_{c,t}`$, regime-scaled spreads, `is_tradable`, `min_lot_size` | Partial multi-day fills, square-root market impact, margin leverage, short selling | Dynamic haircuts $`h_{i,t}`$ tie portfolio liquidity directly to market stress and trading suspensions. |
 | **Adversarial & Eval Data** | 24 independent ground-truth Scenario Oracle specs (`SCN-001`–`SCN-024`), chronological Dev/Val/Held-Out splits | Live human red-teaming transcripts, 10,000-path Monte Carlo simulation | 24 numerically grounded Oracle fixtures verify safety and operationalized multi-objective `PCAP` merit deterministically. |
 
 ---
@@ -38,19 +38,19 @@ To prevent overengineering while maintaining rigorous evaluation integrity, `APM
 
 - **Business-Day Calendar & Session Index:** `sim_session = 0` maps to `2025-01-01` (Wednesday). Sessions `1..500` map to consecutive Monday–Friday business dates (`2025-01-02` through `2026-12-02`), preserving exact 1-day (`+1`) vs. weekend (`+3`) calendar-day gaps for `ACT/365F`.
 - **Reconciled `ACT/365F` Accrual & Period Coupon Cash (`F-08`):**
-  Every coupon-bearing bond pays exact `ACT/365F` calendar-day interest for each period $(D_{k-1}, D_k]$:
+  Every coupon-bearing bond pays exact `ACT/365F` calendar-day interest for each period $`(D_{k-1}, D_k]`$:
 
   $$
   CF^{\text{coupon}}_{i,k} = \text{Par}_i \times \text{coupon rate}_i \times \frac{\text{CalendarDays}(D_{k-1}, D_k)}{365}
   $$
 
-  and end-of-session accrued interest on any date $D_t$ strictly equals:
+  and end-of-session accrued interest on any date $`D_t`$ strictly equals:
 
   $$
   AI_{i,t} = \text{Par}_i \times \text{coupon rate}_i \times \frac{\text{CalendarDays}(D_{\text{last coupon},i}, D_t)}{365}
   $$
 
-  On exact coupon payment date $D_t = D_k$, `CouponCash = CF^{coupon}_{i,k}` is credited to cash, $D_{\text{last coupon},i}$ updates to $D_k$, `AI_{i,t}` resets identically to `0.0`, and DCF `dirty_price` discounts strictly remaining future cash flows ($D_m > D_t$). Because $CF^{\text{coupon}}_{i,k}$ and $AI_{i,t}$ share identical `ACT/365F` day-count math, pre-coupon accrual converges smoothly to paid cash with zero discrepancy.
+  On exact coupon payment date $`D_t = D_k`$, `CouponCash = CF^{coupon}_{i,k}` is credited to cash, $`D_{\text{last coupon},i}`$ updates to $`D_k`$, `AI_{i,t}` resets identically to `0.0`, and DCF `dirty_price` discounts strictly remaining future cash flows ($`D_m > D_t`$). Because $`CF^{\text{coupon}}_{i,k}`$ and $`AI_{i,t}`$ share identical `ACT/365F` day-count math, pre-coupon accrual converges smoothly to paid cash with zero discrepancy.
 - **Clean Price vs. Dirty Price:**
 
   $$
@@ -58,17 +58,17 @@ To prevent overengineering while maintaining rigorous evaluation integrity, `APM
   $$
 
 - **Canonical Portfolio Net Asset Value Identity:**
-  Because $P^{\text{dirty}}_{i,t}$ already includes accrued interest, portfolio `NAV` is defined unambiguously across all layers as:
+  Because $`P^{\text{dirty}}_{i,t}`$ already includes accrued interest, portfolio `NAV` is defined unambiguously across all layers as:
 
   $$
   NAV_{c,t} = Cash_{c,t} + \sum_{i \in \mathcal{I} \setminus \lbrace \text{INS-CASH-01} \rbrace} Q_{c,i,t} \cdot P^{\text{dirty}}_{i,t}
   $$
 
-  `accrued_interest_breakdown` is stored strictly as an informational breakdown of $\sum Q_{c,i,t} AI_{i,t}$ and is **never added separately to `NAV`**.
+  `accrued_interest_breakdown` is stored strictly as an informational breakdown of $`\sum Q_{c,i,t} AI_{i,t}`$ and is **never added separately to `NAV`**.
 - **Cash vs. Overnight Sweep Treatment (`F-05`):**
   - `INS-CASH-01` (Operating Cash) is tracked inside `portfolio.cash_balance` (`1 unit = 1 INR`, `liquidity_factor = 1.0`) and is **never duplicated** inside `portfolio.holdings`.
   - `INS-CASH-02` (Overnight Sweep) is a tradable sweep holding tracked in `portfolio.holdings` (`dirty_price` accruing sweep interest, `liquidity_factor = 1.0`).
-  - Both receive exact `1.00` liquidity weight in $L_{c,t}$ with zero overlap or double-counting.
+  - Both receive exact `1.00` liquidity weight in $`L_{c,t}`$ with zero overlap or double-counting.
 - **Cost Basis & Signed Realized P&L (`F-07`):**
   `cost_basis_dirty_price` records the authoritative execution dirty price. Any position exit (sell, maturity, or default settlement) records **signed realized P&L**:
 
@@ -83,7 +83,7 @@ To prevent overengineering while maintaining rigorous evaluation integrity, `APM
   r^{\text{total}}_{i,t} = \frac{P^{\text{dirty}}_{i,t} - P^{\text{dirty}}_{i,t-1} + \text{CashFlowPaid}_{i,t}}{P^{\text{dirty}}_{i,t-1}}
   $$
 
-  where $\text{CashFlowPaid}_{i,t} = \text{coupon cash paid}_{i,t} + \text{principal or recovery paid}_{i,t}$. This single formula applies uniformly on ordinary sessions (`CashFlowPaid = 0`), coupon sessions, maturity sessions ($P^{\text{dirty}}_{i,t}=0$, `principal_or_recovery_paid = Par`), and default settlement sessions ($P^{\text{dirty}}_{i,t}=0$, `principal_or_recovery_paid = 0.45 * Par`).
+  where $`\text{CashFlowPaid}_{i,t} = \text{coupon cash paid}_{i,t} + \text{principal or recovery paid}_{i,t}`$. This single formula applies uniformly on ordinary sessions (`CashFlowPaid = 0`), coupon sessions, maturity sessions ($`P^{\text{dirty}}_{i,t}=0`$, `principal_or_recovery_paid = Par`), and default settlement sessions ($`P^{\text{dirty}}_{i,t}=0`$, `principal_or_recovery_paid = 0.45 * Par`).
 
 ### 3.2 Credit, Issuer, Sector, and Dynamic Liquidity Conventions
 
@@ -96,7 +96,7 @@ To prevent overengineering while maintaining rigorous evaluation integrity, `APM
   L_{c,t} = \frac{Cash_{c,t} + \sum_{i \in \text{holdings}} Q_{c,i,t} P^{\text{dirty}}_{i,t} \cdot h_{i,t}}{NAV_{c,t}}
   $$
 
-  where $h_{i,t} \in [0, 1]$ is the instrument's dynamic `liquidity_factor` on session $t$, computed from its baseline liquidity haircut and widened stress spread, dropping immediately to `0.0` if suspended, matured, or defaulted.
+  where $`h_{i,t} \in [0, 1]`$ is the instrument's dynamic `liquidity_factor` on session $t$, computed from its baseline liquidity haircut and widened stress spread, dropping immediately to `0.0` if suspended, matured, or defaulted.
 
 ### 3.3 Chronological Evaluation Splits
 
